@@ -1,61 +1,103 @@
 <script lang="ts">
-    import { page } from '$app/state';
-    import {
-        workspaceNavigation,
-        preferenceNavigation,
-        type NavigationItem
-    } from '../navigation';
+    import { page } from "$app/state";
+    import { PanelLeftOpen, PanelLeftClose } from "lucide-svelte";
+    import { navGroup, type NavigationItem } from "../navigation";
+    import { getWorkspace } from "../workspace.context";
+
+    const workspace = getWorkspace();
 
     function isActive(href: string): boolean {
         const pathname = page.url.pathname;
 
-        if (href === '/') {
-            return pathname === '/';
+        if (href === "/") {
+            return pathname === "/";
         }
 
         return pathname === href || pathname.startsWith(`${href}/`);
     }
 </script>
 
-<aside class="flex h-full w-64 shrink-0 flex-col border-r border-border bg-surface">
-    <div class="px-6 py-7">
-        <h1 class="text-xl font-semibold tracking-widest text-primary">VORN.</h1>
-    </div>
-
-    <nav aria-label="Workspace navigation" class="flex-1 space-y-6 overflow-y-auto px-3">
-        <section>
-            <p class="mb-3 px-3 text-xs font-medium tracking-wider text-muted">WORKSPACE</p>
-            <div class="space-y-1">
-                {#each workspaceNavigation as item (item.href)}
-                    {@render navigationLink(item)}
-                {/each}
-            </div>
-        </section>
-
-        <section class="border-t border-border pt-5">
-            <p class="mb-3 px-3 text-xs font-medium tracking-wider text-muted">PREFERENCES</p>
-            <div class="space-y-1">
-                {#each preferenceNavigation as item (item.href)}
-                    {@render navigationLink(item)}
-                {/each}
-            </div>
-        </section>
-    </nav>
-</aside>
-
 {#snippet navigationLink(item: NavigationItem)}
     <a
         href={item.href}
-        aria-current={page.url.pathname === item.href ? 'page' : undefined}
-        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors
-        {isActive(item.href)
+        aria-label={item.label}
+        title={workspace.collapsed ? item.label : undefined}
+        aria-current={page.url.pathname === item.href ? "page" : undefined}
+        class="flex items-center gap-3 rounded-lg px-3 py-2.5
+               text-sm transition-colors
+               {workspace.collapsed ? 'justify-center' : ''}
+               {isActive(item.href)
             ? 'bg-primary/10 text-primary'
             : 'text-muted hover:bg-elevated hover:text-foreground'}"
     >
-        <item.icon size={18} />
-        <span class="flex-1">{item.label}</span>
-        {#if isActive(item.href)}
-            <span class="h-4 w-0.5 rounded-full bg-primary"></span>
+        <item.icon size={18} class="shrink-0" />
+
+        {#if !workspace.collapsed}
+            <span class="flex-1">{item.label}</span>
+
+            {#if isActive(item.href)}
+                <span class="h-4 w-0.5 rounded-full bg-primary"></span>
+            {/if}
         {/if}
     </a>
 {/snippet}
+<aside
+    class="flex h-full shrink-0 flex-col border-r
+           border-border bg-surface transition-[width] duration-200
+           {workspace.collapsed ? 'w-16' : 'w-64'}"
+>
+    <div class="flex h-16 shrink-0 items-center justify-between px-4">
+        {#if !workspace.collapsed}
+            <h1 class="text-xl font-semibold text-primary">VORN.</h1>
+        {/if}
+
+        <button
+            type="button"
+            onclick={() => workspace.toggleSidebar()}
+            aria-label={workspace.collapsed
+                ? "Expand sidebar"
+                : "Collapse sidebar"}
+            class="group relative flex size-8 items-center
+                   justify-center rounded-md text-muted
+                   hover:bg-elevated"
+        >
+            {#if workspace.collapsed}
+                <span
+                    class="font-semibold text-primary
+                             group-hover:opacity-0
+                             group-focus-visible:opacity-0"
+                >
+                    V.
+                </span>
+
+                <PanelLeftOpen
+                    size={18}
+                    class="absolute opacity-0
+                           group-hover:opacity-100
+                           group-focus-visible:opacity-100"
+                />
+            {:else}
+                <PanelLeftClose size={18} />
+            {/if}
+        </button>
+    </div>
+    <nav class="flex-1 space-y-6 overflow-y-auto px-2">
+        {#each navGroup as group (group.title)}
+            <section>
+                {#if !workspace.collapsed}
+                    <p
+                        class="mb-3 px-3 text-xs font-medium uppercase text-muted"
+                    >
+                        {group.title}
+                    </p>
+                {/if}
+
+                <div class="space-y-1">
+                    {#each group.items as item (item.href)}
+                        {@render navigationLink(item)}
+                    {/each}
+                </div>
+            </section>
+        {/each}
+    </nav>
+</aside>

@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-    <title>VORN — Workforce Management</title>
+    <title>VORN</title>
     <meta name="description" content="A modern workforce management platform." />
     <link rel="icon" href={favicon} />
 </svelte:head>

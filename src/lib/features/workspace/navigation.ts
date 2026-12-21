@@ -13,6 +13,10 @@ export interface NavigationItem {
     href: string;
     icon: typeof LayoutDashboard;
 }
+export interface NavigationGroup{
+  title: string;
+  items: NavigationItem[];
+}
 
 export const workspaceNavigation: NavigationItem[] = [
     { label: 'Overview', href: '/', icon: LayoutDashboard },
@@ -25,4 +29,8 @@ export const workspaceNavigation: NavigationItem[] = [
 
 export const preferenceNavigation: NavigationItem[] = [
     { label: 'Settings', href: '/settings', icon: Settings }
+];
+export const navGroup: NavigationGroup[] = [
+  {title:'Workspace', items: workspaceNavigation},
+  {title:'preferance',items: preferenceNavigation}
 ];
