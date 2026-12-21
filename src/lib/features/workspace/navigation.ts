@@ -1,0 +1,28 @@
+import {
+    LayoutDashboard,
+    Users,
+    Building2,
+    CalendarCheck,
+    CalendarDays,
+    ChartNoAxesCombined,
+    Settings
+} from 'lucide-svelte';
+
+export interface NavigationItem {
+    label: string;
+    href: string;
+    icon: typeof LayoutDashboard;
+}
+
+export const workspaceNavigation: NavigationItem[] = [
+    { label: 'Overview', href: '/', icon: LayoutDashboard },
+    { label: 'Employees', href: '/employees', icon: Users },
+    { label: 'Departments', href: '/departments', icon: Building2 },
+    { label: 'Attendance', href: '/attendance', icon: CalendarCheck },
+    { label: 'Leave requests', href: '/leave', icon: CalendarDays },
+    { label: 'Reports', href: '/reports', icon: ChartNoAxesCombined }
+];
+
+export const preferenceNavigation: NavigationItem[] = [
+    { label: 'Settings', href: '/settings', icon: Settings }
+];
