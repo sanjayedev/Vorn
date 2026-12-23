@@ -1,29 +1,50 @@
 <script lang="ts">
-    // 1. Imports
+    //  Imports
     import EmployeeStatus from "./components/EmployeeStatus.svelte";
     import type { Employee } from "./employee.types";
+    import { Button } from "#lib/components/ui/button/index.js";
+    import { Input } from "#lib/components/ui/input/index.js";
+    import * as Select from "#lib/components/ui/select/index.js";
+    import { Search, ChevronRight, ChevronLeft } from "lucide-svelte";
+    import AddEmployeeDialog from "./components/AddEmployeeDialog.svelte";
 
-    // 2. Types
+    //  Types
     type SortOrder = "asc" | "desc";
 
-    // 3. Configuration
+    //  Configuration
     const pageSize = 2;
 
-    // 4. Source data
-    const employees: Employee[] = [
+    //  Source data
+    let employees = $state<Employee[]>([
         { id: 1, name: "Arun", department: "Engineering", status: "active" },
         { id: 2, name: "Priya", department: "HR", status: "on-leave" },
         { id: 3, name: "Rahul", department: "Design", status: "active" },
         { id: 4, name: "Rash", department: "Engineering", status: "inactive" },
+    ]);
+    let nextEmployeeId =
+        Math.max(0, ...employees.map((employee) => employee.id)) + 1;
+    // Department Option
+    const departmentOptions = [
+        { value: "all", label: "All department" },
+        { value: "Engineering", label: "Engineering" },
+        { value: "HR", label: "HR" },
+        { value: "Design", label: "Design" },
     ];
-
-    // 5. Reactive state
+    const formDepartments = departmentOptions.filter(
+        (option) => option.value !== "all",
+    );
+    // Name filter Option
+    const nameOptions: { value: SortOrder; label: string }[] = [
+        { value: "asc", label: "Name" },
+        { value: "desc", label: "Name:Z-A" },
+    ];
+    //  Reactive state
     let search = $state("");
     let department = $state("all");
     let currentPage = $state(1);
     let sortOrder = $state<SortOrder>("asc");
 
-    // 6. Filtering
+    //  Filtering
     let filteredEmployees = $derived(
         employees.filter((employee) => {
             const matchesSearch = employee.name
@@ -31,14 +52,13 @@
                 .includes(search.trim().toLowerCase());
 
             const matchesDepartment =
-                department === "all" ||
-                employee.department === department;
+                department === "all" || employee.department === department;
 
             return matchesSearch && matchesDepartment;
-        })
+        }),
     );
 
-    // 7. Sorting
+    // Sorting
     let sortedEmployees = $derived.by(() => {
         const result = [...filteredEmployees];
 
@@ -51,9 +71,9 @@
         return result;
     });
 
-    // 8. Pagination
+    //  Pagination
     let totalPages = $derived(
-        Math.max(1, Math.ceil(sortedEmployees.length / pageSize))
+        Math.max(1, Math.ceil(sortedEmployees.length / pageSize)),
     );
 
     let paginatedEmployees = $derived.by(() => {
@@ -62,37 +82,79 @@
 
         return sortedEmployees.slice(start, end);
     });
+    function addEmployee(employee: Omit<Employee, "id">): void {
+        employees.push({
+            ...employee,
+            id: nextEmployeeId++,
+        });
+    
+        currentPage = 1;
+    }
 </script>
 
 <div class="flex flex-col">
-    <div class="flex justify-between px-3 py-5">
-        <input
-            type="search"
-            placeholder="search employee"
-            bind:value={search}
-            oninput={() => currentPage = 1}
-            class="rounded-lg w-1/2 p-2"
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Employees</h2>
+    
+        <AddEmployeeDialog
+            departments={formDepartments}
+            onAdd={addEmployee}
         />
-        <select
+    </div>
+    <div class="flex justify-between px-3 py-5">
+        <div class="flex relative w-1/2">
+            <Search
+                size={18}
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+                type="search"
+                placeholder="search employee"
+                bind:value={search}
+                oninput={() => (currentPage = 1)}
+                class="pl-9"
+            />
+        </div>
+
+        <Select.Root
+            type="single"
             bind:value={department}
-            aria-label="filter by department"
-            onchange={() => currentPage = 1}
-            class="rounded-xl border-border bg-surface px-3 py-2"
+            items={departmentOptions}
+            onValueChange={() => (currentPage = 1)}
         >
-            <option value="all">All department</option>
-            <option value="Engineering">Engineering</option>
-            <option value="HR">HR</option>
-            <option value="Design">Design</option>
-        </select>
-        <select
-            bind:value={sortOrder}
-            aria-label="Sort employee by name "
-            onchange={() => currentPage = 1}
-            class="border-border rounded-xl bg-surface px-3 py-2"
+            <Select.Trigger class="w-44" aria-label="Filter by department">
+                <Select.Value placeholder="All department" />
+            </Select.Trigger>
+            <Select.Content>
+                {#each departmentOptions as option (option.value)}
+                    <Select.Item value={option.value} label={option.label}>
+                        {option.label}
+                    </Select.Item>
+                {/each}
+            </Select.Content>
+        </Select.Root>
+        <Select.Root
+            type="single"
+            value={sortOrder}
+            items={nameOptions}
+            onValueChange={(value) => {
+                if (value === "asc" || value === "desc") {
+                    sortOrder = value;
+                    currentPage = 1;
+                }
+            }}
         >
-            <option value="asc">Name: A-Z</option>
-            <option value="desc">Name:Z-A</option>
-        </select>
+            <Select.Trigger class="" aria-label="Filter by name">
+                <Select.Value class="text-muted" placeholder="Name" />
+            </Select.Trigger>
+            <Select.Content>
+                {#each nameOptions as option (option.value)}
+                    <Select.Item value={option.value} label={option.label}>
+                        {option.value}
+                    </Select.Item>
+                {/each}
+            </Select.Content>
+        </Select.Root>
     </div>
 
     <p class="text-muted text-sm m-2">
@@ -131,23 +193,29 @@
                 {/each}
             </tbody>
         </table>
-        <div>
-            <p>Page{currentPage} of {totalPages}</p>
-            <div>
-                <button
+        <div class="flex gap-2 flex-col">
+            <p class="text-muted text-sm">Page {currentPage} of {totalPages}</p>
+            <div class="flex gap-3">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Previous Page"
                     onclick={() => currentPage--}
                     disabled={currentPage === 1}
-                    class=""
+                    class="border-border border-2 p-1 rounded-xl text-sm w-auto text-center"
                 >
-                    Previous
-                </button>
-                <button
+                    <ChevronLeft size={15} />
+                </Button>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Next Page "
                     onclick={() => currentPage++}
                     disabled={currentPage >= totalPages}
-                    class=""
+                    class="border-border border-2 p-1 rounded-xl text-sm w-auto text-center"
                 >
-                    Next
-                </button>
+                    <ChevronRight size={15} />
+                </Button>
             </div>
         </div>
     </div>
