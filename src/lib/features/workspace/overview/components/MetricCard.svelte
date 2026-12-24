@@ -1,29 +1,19 @@
 <script lang="ts">
-    import type { Component} from 'svelte';
-    import type { Users } from 'lucide-svelte';
-
+    import type { Users } from "lucide-svelte";
     interface Props {
-      title:string;
-      value: string | number;
-      icon?: typeof Users;
-      description ?: string;
-    } 
-    let {
-      title,
-      value,
-      icon: Icon,
-      description
-    }: Props = $props();
+        title: string;
+        value: string | number;
+        icon?: typeof Users;
+        description?: string;
+    }
+    let { title, value, icon: Icon, description }: Props = $props();
 </script>
-<div class="flex flex-col  hover:border-surface border-2 p-3 m-1/2 rounded-xl border-transparent border-r-surface border-l-surface">
-    <div class="flex justify-between items-center  ">
-        <p class="text-sm text-muted m-2">{title}</p>
-        <Icon size={15} class="rounded-xl" />
+
+<div class="rounded-xl border border-border bg-surface p-5">
+    <div class="flex items-center justify-between gap-2">
+        <p class="text-sm font-medium text-muted-foreground">{title}</p>
+        {#if Icon}<Icon size={17} class="text-muted-foreground" />{/if}
     </div>
-    <h2 class="font-semibold m-2">{value}</h2>
-{#if description}
-<p class="">
-    {description}
-</p>
-{/if}
+    <p class="mt-4 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+    {#if description}<p class="mt-2 text-xs text-muted-foreground">{description}</p>{/if}
 </div>

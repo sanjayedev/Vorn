@@ -1,0 +1,25 @@
+# VORN learning assessments
+
+Read the stated files, then attempt each task without copying the implementation. Explain your choices, write the code, run checks, and demonstrate test cases. Keep experiments on a separate branch.
+
+| Stage | Files to study | Interview-style coding task |
+| --- | --- | --- |
+| 1 — Components | PageHeading, MetricCard, EmployeeStatus | Rebuild a typed status component with a complete status-to-style mapping. |
+| 2 — Derived state | EmployeeDirectory, workforce.model | Add a role filter without mutating source arrays. Reset pagination and cover an empty result. |
+| 3 — Props and callbacks | EmployeeFormDialog, EmployeeActions | Implement a reusable editor receiving initial data and a typed save callback. Handle failure without closing. |
+| 4 — Context + DI | workforce.context, workforce.svelte, workspace layout | Explain why a state instance belongs to a layout. Build a separate notification consumer. |
+| 5 — Data integrity | workforce.model, workforce.svelte | Implement department reassignment logic and test deletion safeguards. |
+| 6 — Date handling | AttendancePage, LeaveRequestsPage | Implement an inclusive date-range validator, and reject overlapping pending or approved requests. |
+| 7 — Reports | ReportsPage, workforce.model | Add a report by department and defend the denominator. Test zero-record cases and CSV escaping. |
+| 8 — Persistence | workforce.svelte, workspace layout | Explain hydration and persistence. Add a versioned migration for a new preference with a test. |
+| 9 — UI libraries | components/ui, EmployeeActions | Build a keyboard-accessible action menu using generated primitives and typed callbacks. |
+| 10 — Backend design | WorkforceData, all model rules | Design Supabase tables, foreign keys, auth and RLS for an organization. Do not connect real HR data to the demo. |
+| 11 — Scenario modelling | coverage.model, CoverageLab, coverage tests | Rebuild a team-day coverage calculator. Explain overlapping absence deduplication, why simulation must not mutate the roster, and why additional gap-days differ from a deeper existing shortfall. |
+
+## Review rubric
+- Correctness: behavior and edge cases (40%)
+- Understanding: explain inputs, state, output and dependencies (25%)
+- Maintainability: types, responsibilities, naming and reuse (20%)
+- Verification: tests, accessibility and error states (15%)
+
+Final challenge: start a separate branch, rebuild the employee workflow from a blank feature folder, and present a five-minute architecture walkthrough. Compare your implementation against VORN only after the first attempt.

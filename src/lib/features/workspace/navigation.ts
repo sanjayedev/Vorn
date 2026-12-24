@@ -5,7 +5,8 @@ import {
     CalendarCheck,
     CalendarDays,
     ChartNoAxesCombined,
-    Settings
+    Settings,
+    FlaskConical
 } from 'lucide-svelte';
 
 export interface NavigationItem {
@@ -24,6 +25,7 @@ export const workspaceNavigation: NavigationItem[] = [
     { label: 'Departments', href: '/departments', icon: Building2 },
     { label: 'Attendance', href: '/attendance', icon: CalendarCheck },
     { label: 'Leave requests', href: '/leave', icon: CalendarDays },
+    { label: 'Coverage Lab', href: '/coverage', icon: FlaskConical },
     { label: 'Reports', href: '/reports', icon: ChartNoAxesCombined }
 ];
 
@@ -32,5 +34,5 @@ export const preferenceNavigation: NavigationItem[] = [
 ];
 export const navGroup: NavigationGroup[] = [
   {title:'Workspace', items: workspaceNavigation},
-  {title:'preferance',items: preferenceNavigation}
+  {title:'Preferences',items: preferenceNavigation}
 ];

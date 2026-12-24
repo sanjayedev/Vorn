@@ -1,222 +1,163 @@
 <script lang="ts">
-    //  Imports
-    import EmployeeStatus from "./components/EmployeeStatus.svelte";
-    import type { Employee } from "./employee.types";
     import { Button } from "#lib/components/ui/button/index.js";
     import { Input } from "#lib/components/ui/input/index.js";
     import * as Select from "#lib/components/ui/select/index.js";
-    import { Search, ChevronRight, ChevronLeft } from "lucide-svelte";
-    import AddEmployeeDialog from "./components/AddEmployeeDialog.svelte";
+    import { Plus, Search, ChevronLeft, ChevronRight } from "lucide-svelte";
+    import PageHeading from "#lib/components/shared/PageHeading.svelte";
+    import ConfirmDialog from "#lib/components/shared/ConfirmDialog.svelte";
+    import EmployeeStatus from "./components/EmployeeStatus.svelte";
+    import EmployeeFormDialog from "./components/EmployeeFormDialog.svelte";
+    import EmployeeActions from "./components/EmployeeActions.svelte";
+    import { getWorkforce } from "../workforce/workforce.context";
+    import { filterEmployees } from "../workforce/workforce.model";
+    import type { EmployeeDraft } from "./employee.types";
 
-    //  Types
+    const workforce = getWorkforce();
     type SortOrder = "asc" | "desc";
 
-    //  Configuration
-    const pageSize = 2;
+    const nameOptions = [{ value: "asc", label: "Name: A–Z" }, { value: "desc", label: "Name: Z–A" }];
+    const statusOptions = [
+        { value: "all", label: "All statuses" }, { value: "active", label: "Active" },
+        { value: "on-leave", label: "On leave" }, { value: "inactive", label: "Inactive" },
+    ];
 
-    //  Source data
-    let employees = $state<Employee[]>([
-        { id: 1, name: "Arun", department: "Engineering", status: "active" },
-        { id: 2, name: "Priya", department: "HR", status: "on-leave" },
-        { id: 3, name: "Rahul", department: "Design", status: "active" },
-        { id: 4, name: "Rash", department: "Engineering", status: "inactive" },
-    ]);
-    let nextEmployeeId =
-        Math.max(0, ...employees.map((employee) => employee.id)) + 1;
-    // Department Option
-    const departmentOptions = [
-        { value: "all", label: "All department" },
-        { value: "Engineering", label: "Engineering" },
-        { value: "HR", label: "HR" },
-        { value: "Design", label: "Design" },
-    ];
-    const formDepartments = departmentOptions.filter(
-        (option) => option.value !== "all",
-    );
-    // Name filter Option
-    const nameOptions: { value: SortOrder; label: string }[] = [
-        { value: "asc", label: "Name" },
-        { value: "desc", label: "Name:Z-A" },
-    ];
-    //  Reactive state
     let search = $state("");
     let department = $state("all");
-    let currentPage = $state(1);
+    let status = $state("all");
     let sortOrder = $state<SortOrder>("asc");
+    let currentPage = $state(1);
+    let editorOpen = $state(false);
+    let editingId = $state<number | null>(null);
+    let deleteId = $state<number | null>(null);
+    let deleteOpen = $state(false);
 
-    //  Filtering
-    let filteredEmployees = $derived(
-        employees.filter((employee) => {
-            const matchesSearch = employee.name
-                .toLowerCase()
-                .includes(search.trim().toLowerCase());
+    let formDepartments = $derived(workforce.departments.map(item => ({ value: item.name, label: item.name })));
+    let departmentOptions = $derived([{ value: "all", label: "All departments" }, ...formDepartments]);
+    let sortedEmployees = $derived(filterEmployees(workforce.employees, search, department, status, sortOrder));
+    let pageSize = $derived(workforce.settings.pageSize);
+    let totalPages = $derived(Math.max(1, Math.ceil(sortedEmployees.length / pageSize)));
+    let page = $derived(Math.min(currentPage, totalPages));
+    let paginatedEmployees = $derived(sortedEmployees.slice((page - 1) * pageSize, page * pageSize));
+    let editing = $derived(workforce.employees.find(item => item.id === editingId));
+    let deleting = $derived(workforce.employees.find(item => item.id === deleteId));
 
-            const matchesDepartment =
-                department === "all" || employee.department === department;
+    function openEditor(id: number | null): void {
+        editingId = id;
+        editorOpen = true;
+    }
 
-            return matchesSearch && matchesDepartment;
-        }),
-    );
+    function saveEmployee(draft: EmployeeDraft): string | null {
+        const error = editingId === null ? workforce.addEmployee(draft) : workforce.editEmployee(editingId, draft);
+        if (!error) {
+            search = "";
+            department = "all";
+            status = "all";
+            const id = editingId ?? workforce.employees[workforce.employees.length - 1]?.id;
+            const index = sortedEmployees.findIndex(employee => employee.id === id);
+            currentPage = Math.max(1, Math.floor(index / pageSize) + 1);
+        }
+        return error;
+    }
 
-    // Sorting
-    let sortedEmployees = $derived.by(() => {
-        const result = [...filteredEmployees];
+    function requestDelete(id: number): void {
+        deleteId = id;
+        deleteOpen = true;
+    }
 
-        result.sort((a, b) => {
-            return sortOrder === "asc"
-                ? a.name.localeCompare(b.name)
-                : b.name.localeCompare(a.name);
-        });
-
-        return result;
-    });
-
-    //  Pagination
-    let totalPages = $derived(
-        Math.max(1, Math.ceil(sortedEmployees.length / pageSize)),
-    );
-
-    let paginatedEmployees = $derived.by(() => {
-        const start = (currentPage - 1) * pageSize;
-        const end = start + pageSize;
-
-        return sortedEmployees.slice(start, end);
-    });
-    function addEmployee(employee: Omit<Employee, "id">): void {
-        employees.push({
-            ...employee,
-            id: nextEmployeeId++,
-        });
-    
-        currentPage = 1;
+    function removeEmployee(): void {
+        if (deleteId !== null) workforce.removeEmployee(deleteId);
+        deleteId = null;
+        currentPage = Math.min(page, totalPages);
     }
 </script>
 
-<div class="flex flex-col">
-    <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Employees</h2>
-    
-        <AddEmployeeDialog
-            departments={formDepartments}
-            onAdd={addEmployee}
-        />
-    </div>
-    <div class="flex justify-between px-3 py-5">
-        <div class="flex relative w-1/2">
-            <Search
-                size={18}
-                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-                type="search"
-                placeholder="search employee"
-                bind:value={search}
-                oninput={() => (currentPage = 1)}
-                class="pl-9"
-            />
+<svelte:head><title>Employees · VORN</title></svelte:head>
+<div class="space-y-6">
+    <PageHeading title="Employees" description="Manage your people, roles and workforce status.">
+        <Button onclick={() => openEditor(null)} disabled={!formDepartments.length}><Plus size={16} /> Add employee</Button>
+    </PageHeading>
+    {#if !formDepartments.length}
+        <p class="rounded-lg border border-border bg-surface p-3 text-sm">Create a <a class="text-primary underline" href="/departments">department</a> before adding employees.</p>
+    {/if}
+    <section class="overflow-hidden rounded-xl border border-border bg-surface">
+        <div class="flex flex-wrap items-center gap-2 border-b border-border p-4">
+            <div class="relative min-w-40 flex-1">
+                <Search size={16} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input type="search" aria-label="Search employees" placeholder="Search employees..." bind:value={search} oninput={() => currentPage = 1} class="pl-9" />
+            </div>
+            <Select.Root type="single" items={departmentOptions} bind:value={department} onValueChange={() => currentPage = 1}>
+                <Select.Trigger class="min-w-40" aria-label="Filter by department"><Select.Value /></Select.Trigger>
+                <Select.Content>
+                    {#each departmentOptions as option (option.value)}
+                        <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+                    {/each}
+                </Select.Content>
+            </Select.Root>
+            <Select.Root type="single" items={statusOptions} bind:value={status} onValueChange={() => currentPage = 1}>
+                <Select.Trigger class="min-w-32" aria-label="Filter by status"><Select.Value /></Select.Trigger>
+                <Select.Content>
+                    {#each statusOptions as option (option.value)}
+                        <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+                    {/each}
+                </Select.Content>
+            </Select.Root>
+            <Select.Root type="single" value={sortOrder} items={nameOptions} onValueChange={(value) => {
+                if (value === "asc" || value === "desc") { sortOrder = value; currentPage = 1; }
+            }}>
+                <Select.Trigger aria-label="Sort by name"><Select.Value /></Select.Trigger>
+                <Select.Content>
+                    {#each nameOptions as option (option.value)}
+                        <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+                    {/each}
+                </Select.Content>
+            </Select.Root>
         </div>
 
-        <Select.Root
-            type="single"
-            bind:value={department}
-            items={departmentOptions}
-            onValueChange={() => (currentPage = 1)}
-        >
-            <Select.Trigger class="w-44" aria-label="Filter by department">
-                <Select.Value placeholder="All department" />
-            </Select.Trigger>
-            <Select.Content>
-                {#each departmentOptions as option (option.value)}
-                    <Select.Item value={option.value} label={option.label}>
-                        {option.label}
-                    </Select.Item>
-                {/each}
-            </Select.Content>
-        </Select.Root>
-        <Select.Root
-            type="single"
-            value={sortOrder}
-            items={nameOptions}
-            onValueChange={(value) => {
-                if (value === "asc" || value === "desc") {
-                    sortOrder = value;
-                    currentPage = 1;
-                }
-            }}
-        >
-            <Select.Trigger class="" aria-label="Filter by name">
-                <Select.Value class="text-muted" placeholder="Name" />
-            </Select.Trigger>
-            <Select.Content>
-                {#each nameOptions as option (option.value)}
-                    <Select.Item value={option.value} label={option.label}>
-                        {option.value}
-                    </Select.Item>
-                {/each}
-            </Select.Content>
-        </Select.Root>
-    </div>
-
-    <p class="text-muted text-sm m-2">
-        {filteredEmployees.length} employees found
-    </p>
-    <div class="border-border bg-surface px-4 rounded-xl overflow-x-auto">
-        <table class="w-full text-left text-sm">
-            <thead class="border-b border-border bg-surface text-muted">
-                <tr>
-                    <th scope="col" class="px-4 py-3 font-medium">Name</th>
-                    <th scope="col" class="px-4 py-3 font-medium">
-                        Department
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-medium">Status</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-                {#each paginatedEmployees as employee (employee.id)}
-                    <tr class="transition-colors hover:bg-surface">
-                        <td class="px-4 py-4 font-medium">
-                            {employee.name}
-                        </td>
-                        <td class="px-4 py-4 font-medium">
-                            {employee.department}
-                        </td>
-                        <td class="px-4 py-4">
-                            <EmployeeStatus status={employee.status} />
-                        </td>
-                    </tr>
-                {:else}
+        <div class="overflow-x-auto">
+            <table class="min-w-[600px] w-full text-left text-sm">
+                <thead class="border-b border-border text-muted-foreground">
                     <tr>
-                        <td colspan="3" class="py-10 text-center text-muted">
-                            no employees found
-                        </td>
+                        <th scope="col" class="px-4 py-3 font-medium">Employee</th>
+                        <th scope="col" class="px-4 py-3 font-medium">Department</th>
+                        <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                        <th scope="col" class="px-4 py-3 text-right font-medium">Actions</th>
                     </tr>
-                {/each}
-            </tbody>
-        </table>
-        <div class="flex gap-2 flex-col">
-            <p class="text-muted text-sm">Page {currentPage} of {totalPages}</p>
-            <div class="flex gap-3">
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Previous Page"
-                    onclick={() => currentPage--}
-                    disabled={currentPage === 1}
-                    class="border-border border-2 p-1 rounded-xl text-sm w-auto text-center"
-                >
-                    <ChevronLeft size={15} />
-                </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Next Page "
-                    onclick={() => currentPage++}
-                    disabled={currentPage >= totalPages}
-                    class="border-border border-2 p-1 rounded-xl text-sm w-auto text-center"
-                >
-                    <ChevronRight size={15} />
-                </Button>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {#each paginatedEmployees as employee (employee.id)}
+                        <tr class="hover:bg-elevated/60">
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs font-medium text-primary">{employee.name.split(" ").slice(0,2).map(part => part[0]).join("").toUpperCase()}</span>
+                                    <div>
+                                        <p class="font-medium">{employee.name}</p>
+                                        <p class="text-xs text-muted-foreground">{employee.role}</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 text-muted-foreground">{employee.department}</td>
+                            <td class="px-4 py-3"><EmployeeStatus status={employee.status} /></td>
+                            <td class="px-4 py-3 text-right"><EmployeeActions {employee} onEdit={openEditor} onDeleteRequest={requestDelete} /></td>
+                        </tr>
+                    {:else}
+                        <tr><td colspan="4" class="px-4 py-12 text-center text-muted-foreground">No employees match your filters.</td></tr>
+                    {/each}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+            <p class="text-sm text-muted-foreground">{sortedEmployees.length} {sortedEmployees.length === 1 ? "employee" : "employees"} found</p>
+            <div class="flex items-center gap-2">
+                <span class="mr-2 text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+                <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={page === 1} onclick={() => currentPage = page - 1}><ChevronLeft size={16} /></Button>
+                <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={page >= totalPages} onclick={() => currentPage = page + 1}><ChevronRight size={16} /></Button>
             </div>
         </div>
-    </div>
+    </section>
 </div>
+
+{#if editorOpen}
+    <EmployeeFormDialog bind:open={editorOpen} initial={editing} departments={formDepartments} onSave={saveEmployee} />
+{/if}
+<ConfirmDialog bind:open={deleteOpen} title="Delete employee?" description={`Remove ${deleting?.name ?? "this employee"} and their attendance and leave records from this demo workspace. This cannot be undone.`} action="Delete employee" onConfirm={removeEmployee} />
