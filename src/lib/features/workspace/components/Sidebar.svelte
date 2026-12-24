@@ -21,22 +21,22 @@
     <a
         href={item.href}
         aria-label={item.label}
-        title={workspace.collapsed ? item.label : undefined}
+        title={item.label}
         aria-current={page.url.pathname === item.href ? "page" : undefined}
         class="flex items-center gap-3 rounded-lg px-3 py-2.5
                text-sm transition-colors
-               {workspace.collapsed ? 'justify-center' : ''}
+               {workspace.collapsed ? 'justify-center' : 'justify-center lg:justify-start'}
                {isActive(item.href)
             ? 'bg-primary/10 text-primary'
-            : 'text-muted hover:bg-elevated hover:text-foreground'}"
+            : 'text-muted-foreground hover:bg-elevated hover:text-foreground'}"
     >
         <item.icon size={18} class="shrink-0" />
 
         {#if !workspace.collapsed}
-            <span class="flex-1">{item.label}</span>
+            <span class="hidden flex-1 lg:block">{item.label}</span>
 
             {#if isActive(item.href)}
-                <span class="h-4 w-0.5 rounded-full bg-primary"></span>
+                <span class="hidden lg:block h-4 w-0.5 rounded-full bg-primary"></span>
             {/if}
         {/if}
     </a>
@@ -44,11 +44,12 @@
 <aside
     class="flex h-full shrink-0 flex-col border-r
            border-border bg-surface transition-[width] duration-200
-           {workspace.collapsed ? 'w-16' : 'w-64'}"
+           {workspace.collapsed ? 'w-16' : 'w-16 lg:w-64'}"
 >
-    <div class="flex h-16 shrink-0 items-center justify-between px-4">
+    <div class="flex h-16 shrink-0 items-center justify-center px-4 lg:justify-between">
+        <span class="font-semibold text-primary lg:hidden">V.</span>
         {#if !workspace.collapsed}
-            <h1 class="text-xl font-semibold text-primary">VORN.</h1>
+            <h1 class="hidden lg:block text-xl font-semibold text-primary">VORN.</h1>
         {/if}
 
         <button
@@ -57,8 +58,8 @@
             aria-label={workspace.collapsed
                 ? "Expand sidebar"
                 : "Collapse sidebar"}
-            class="group relative flex size-8 items-center
-                   justify-center rounded-md text-muted
+            class="group relative hidden size-8 items-center lg:flex
+                   justify-center rounded-md text-muted-foreground
                    hover:bg-elevated"
         >
             {#if workspace.collapsed}
@@ -86,7 +87,7 @@
             <section>
                 {#if !workspace.collapsed}
                     <p
-                        class="mb-3 px-3 text-xs font-medium uppercase text-muted"
+                        class="hidden lg:block mb-3 px-3 text-xs font-medium uppercase text-muted-foreground"
                     >
                         {group.title}
                     </p>

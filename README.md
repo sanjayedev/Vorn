@@ -1,56 +1,55 @@
-# sv
+# VORN
+An HR and employee management demo built with Svelte 5, SvelteKit, TypeScript, Tailwind CSS 4, Bits UI, shadcn-svelte and Lucide. Obsidian Editorial: charcoal surfaces and citron accents.
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+## Run locally
 
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
-
+Use a Node version compatible with Vite and SvelteKit (Node 24 recommended).
 ```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@1.11.0 create --template minimal --types ts --no-add-ons --install npm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+npm ci
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
-
-## Building
-
-To create a production version of your app:
+Open the URL printed by Vite. After pulling changes on another machine, run `npm ci` to install the exact dependencies from the committed lockfile.
 
 ```sh
-npm run build
+npm run check  # Svelte and TypeScript diagnostics
+npm test       # Model validation and calculations
+npm run build  # Production build
 ```
 
-You can preview the production build with `npm run preview`.
+## Workspace
+- **Overview** — live headcount, attendance, department summaries and recent employees.
+- **Employees** — create, update, delete, search, filter, sort and paginate.
+- **Departments** — create and edit departments; names propagate to employees, deletion is blocked while employees remain assigned.
+- **Attendance** — select a date and mark present, remote, absent or on leave.
+- **Leave requests** — submit requests, validate date ranges and overlaps, approve or reject.
+- **Reports** — monthly attendance and leave metrics, current roster breakdown and CSV exports.
+- **Settings** — workspace name, row count and confirmed demo reset.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+## Architecture
+```
+src/
+  lib/
+    components/ui/         Generated, reusable shadcn-svelte components
+    components/shared/     Product-level reusable components
+    features/
+      workspace/          Shell, sidebar, overview
+      workforce/          Types, pure model functions, reactive class and context
+      employees/          Directory, editor, status and row actions
+      departments/
+      attendance/
+      leave/
+      reports/
+      settings/
+  routes/(workspace)/     SvelteKit route entry points
+tests/                     Pure model tests
+docs/ASSESSMENTS.md         Guided assessment plan
+```
+
+The workspace layout creates one reactive `WorkforceState` instance and provides it through Svelte context. Feature components consume the same instance. Pure calculations and validation are separated from reactive state. Employee editor creation and editing share one form component. The layout hydrates versioned local browser storage after mounting and persists reactive changes.
+
+## Demo scope and limitations
+**Do not enter real employee data.** This is a single-browser demonstration, not a production HR system. No authentication, authorization, backend or synchronization is enabled. The sample dates are generated relative to the current day on initial load. Leave approvals and employment status are independent of daily attendance; reports count only marked attendance records, not expected working days. Deleting an employee removes that employee's related demo records. Local storage is neither secure nor backed up. Reset restores the initial samples.
+A production deployment needs a dedicated Supabase project, authentication and role-based access, database constraints, RLS, audit trails, server-side validation, retention/privacy policies and migration tests. No existing Supabase project is modified.
+
+## Learn by building
+See [project assessments](docs/ASSESSMENTS.md) for comprehension questions, independent coding tasks and testing challenges based on the actual implemented features.

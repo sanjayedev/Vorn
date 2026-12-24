@@ -32,5 +32,5 @@ export const preferenceNavigation: NavigationItem[] = [
 ];
 export const navGroup: NavigationGroup[] = [
   {title:'Workspace', items: workspaceNavigation},
-  {title:'preferance',items: preferenceNavigation}
+  {title:'Preferences',items: preferenceNavigation}
 ];
