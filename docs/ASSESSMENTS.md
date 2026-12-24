@@ -14,6 +14,7 @@ Read the stated files, then attempt each task without copying the implementation
 | 8 — Persistence | workforce.svelte, workspace layout | Explain hydration and persistence. Add a versioned migration for a new preference with a test. |
 | 9 — UI libraries | components/ui, EmployeeActions | Build a keyboard-accessible action menu using generated primitives and typed callbacks. |
 | 10 — Backend design | WorkforceData, all model rules | Design Supabase tables, foreign keys, auth and RLS for an organization. Do not connect real HR data to the demo. |
+| 11 — Scenario modelling | coverage.model, CoverageLab, coverage tests | Rebuild a team-day coverage calculator. Explain overlapping absence deduplication, why simulation must not mutate the roster, and why additional gap-days differ from a deeper existing shortfall. |
 
 ## Review rubric
 - Correctness: behavior and edge cases (40%)

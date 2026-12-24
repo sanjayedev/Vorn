@@ -1,14 +1,16 @@
 <script lang="ts">
-    import { Users, UserCheck, CalendarDays, Building2, ArrowUpRight } from "lucide-svelte";
+    import { Users, UserCheck, CalendarDays, Building2, ArrowUpRight, FlaskConical } from "lucide-svelte";
     import PageHeading from "#lib/components/shared/PageHeading.svelte";
     import MetricCard from "./components/MetricCard.svelte";
     import EmployeeStatus from "../../employees/components/EmployeeStatus.svelte";
     import { getWorkforce } from "../../workforce/workforce.context";
     import { attendanceSummary, localDate } from "../../workforce/workforce.model";
+    import { calendarDates, planCoverage, summarizeCoverage } from "../../coverage/coverage.model";
     import { leaveTypeLabels } from "../../workforce/workforce.types";
 
     const workforce = getWorkforce();
     let summary = $derived(attendanceSummary(workforce.data, localDate()));
+    let coverage = $derived(summarizeCoverage(planCoverage(workforce.data, calendarDates(localDate(), 7), 75, true)));
     let pending = $derived(workforce.leave.filter(item => item.status === "pending"));
     let metrics = $derived([
         { title: "Employees", value: workforce.employees.length, icon: Users, description: "All workforce records" },
@@ -28,6 +30,18 @@
             <MetricCard {...metric} />
         {/each}
     </div>
+
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/20 bg-surface p-5">
+        <div class="flex min-w-0 items-center gap-4">
+            <div class="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FlaskConical size={22} /></div>
+            <div>
+                <h2 class="font-semibold">Coverage Lab</h2>
+                <p class="mt-1 text-sm text-muted-foreground">Next 7 calendar days · 75% coverage target · if all pending leave is approved</p>
+                <p class="mt-2 text-sm"><span class="font-semibold text-primary">{coverage.additionalGapDays}</span> additional team-days below target · <span class="font-semibold">{coverage.scenarioGaps}</span> total</p>
+            </div>
+        </div>
+        <a href="/coverage" class="flex shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Explore scenario <ArrowUpRight size={15} /></a>
+    </section>
 
     <div class="grid gap-4 xl:grid-cols-5">
         <section class="rounded-xl border border-border bg-surface p-5 xl:col-span-3">
