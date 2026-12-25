@@ -1,76 +1,84 @@
-# VORN
-An explainable workforce planning and HR management demo built with Svelte 5, SvelteKit, TypeScript, Tailwind CSS 4, Bits UI, shadcn-svelte and Lucide. Obsidian Editorial: charcoal surfaces and citron accents.
+# VORN — Workforce operations and planning
 
-## Run locally
+A role-based workforce management application with explainable staffing scenarios. Built with Svelte 5, SvelteKit, TypeScript, Tailwind 4, Bits UI, shadcn-svelte, Lucide and a server-side SQLite data store. Obsidian Editorial: charcoal surfaces and citron accents.
 
-Use a Node version compatible with Vite and SvelteKit (Node 24 recommended).
+## Run locally (Node 24 LTS)
+
 ```sh
 npm ci
 npm run dev
 ```
-Open the URL printed by Vite. After pulling changes on another machine, run `npm ci` to install the exact dependencies from the committed lockfile.
 
-```sh
-npm run check  # Svelte and TypeScript diagnostics
-npm test       # Model validation and calculations
-npm run build  # Production build
-```
+Open the printed Vite URL. You will be redirected to **Sign in**. Development mode defaults to an isolated SQLite sample workspace. Click Admin or Employee to prefill the appropriate sample login, then sign in.
 
-## What makes VORN different
+| Role | Demo email | Demo password |
+| --- | --- | --- |
+| Administrator | admin@vorn.test | VornDemo123! |
+| Employee | arun@vorn.test | VornDemo123! |
 
-**Coverage Lab** is a read-only scenario engine rather than another static analytics dashboard. It compares approved leave with a hypothetical scenario in which pending requests are included, visualizes daily team coverage over 7 or 14 days, and exposes the exact calculation behind each cell.
+These are deliberately public sample credentials, **never for real data or an internet-facing production workspace**. The demo database is saved locally as `data/demo.sqlite`. It is not browser-local storage. Old browser-only demo records are not automatically imported.
 
-- The target is the minimum share of the current non-inactive roster, rounded up to a whole person.
-- Approved and pending requests are deduplicated by person and date; rejected leave is excluded.
-- Scenario controls change derived results without mutating records. The overview uses the same pure model.
-- The model quantifies gaps and shortfalls, not employee performance. No LLM, AI key, or additional runtime dependency is required.
+## Two access levels
 
-### Recruiter demo (about 60 seconds)
+- **Administrator**: overview, employee and department CRUD, attendance, leave decisions, Coverage Lab, reports/CSV, settings, and accounts. Create an employee record first, then use Accounts to provision that employee's login. Revoking an account ends its sessions. Deleting an employee removes their account and related records; deactivation blocks sign-in.
+- **Employee**: own profile, recorded attendance, own requests, submit leave and withdraw pending requests. They cannot access administrative routes or other employees' records, nor approve leave.
+- **Account**: authenticated password change, which revokes all existing sessions; sign out is available in both workspaces.
 
-1. Open **Overview** and select **Explore scenario**.
-2. Switch **Simulate all pending requests** off and on to see the baseline and hypothetical impact.
-3. Click an amber cell to inspect roster, approved leave, pending leave and the target.
-4. Change the minimum coverage target and date window. The matrix and totals recompute immediately.
-5. Open **Leave requests** to review records, then return to the lab and see the impact of changes. The lab itself never approves or rejects anything.
+Authorization is enforced at the server hook, route actions, and command boundary. The role and employee link come from the session's database account, never from request body fields. The shared workforce client state sends commands; the server validates and commits each command before sending an authorized view back to the browser. Administrator and employee views refresh periodically and when focused.
 
-This is a calendar-day headcount model, not a shift, capacity-hours or attendance forecast. It assumes the current roster is constant and does not model holidays, skills, working hours or actual attendance.
+## Signature feature: Coverage Lab
 
-## Workspace
-- **Overview** — live headcount, attendance, department summaries and recent employees.
-- **Employees** — create, update, delete, search, filter, sort and paginate.
-- **Departments** — create and edit departments; names propagate to employees, deletion is blocked while employees remain assigned.
-- **Attendance** — select a date and mark present, remote, absent or on leave.
-- **Leave requests** — submit requests, validate date ranges and overlaps, approve or reject.
-- **Coverage Lab** — explainable team-day scenarios, coverage thresholds, selectable heatmap and calculation details.
-- **Reports** — monthly attendance and leave metrics, current roster breakdown and CSV exports.
-- **Settings** — workspace name, row count and confirmed demo reset.
+Compare approved leave with a hypothetical pending-request scenario, visualize seven or fourteen calendar days of planned coverage, and inspect calculations behind individual cells. Targets are rounded up to a whole person; overlaps count once per person/date; rejected leave is excluded. This is a read-only scenario, not a forecast of attendance, work hours, schedules, holidays, skills, or productivity. It never approves/rejects requests automatically.
+
+### Recruiter demo
+1. Sign in as admin and open Coverage Lab.
+2. Toggle pending requests, adjust the coverage threshold and select a cell to explain its calculation.
+3. Sign out and sign in as employee, submit a leave request, and observe that the employee cannot open admin routes.
+4. Sign in as admin and approve the request; return to the employee view to see the decision.
 
 ## Architecture
+
 ```
-src/
-  lib/
-    components/ui/         Generated, reusable shadcn-svelte components
-    components/shared/     Product-level reusable components
-    features/
-      workspace/          Shell, sidebar, overview
-      workforce/          Types, pure model functions, reactive class and context
-      employees/          Directory, editor, status and row actions
-      departments/
-      attendance/
-      leave/
-      coverage/           Pure scenario model and reactive planning UI
-      reports/
-      settings/
-  routes/(workspace)/     SvelteKit route entry points
-tests/                     Pure model tests
-docs/ASSESSMENTS.md         Guided assessment plan
+src/lib/components/ui/           Generated UI primitives
+src/lib/features/                Feature-based Svelte components and pure models
+src/lib/server/commands.ts       Command validation and role-scoped projections
+src/lib/server/database.ts       SQLite, transactional mutations, accounts, sessions
+src/hooks.server.ts              Session resolution and route authorization
+src/routes/login/                Sign-in action and page
+src/routes/(workspace)/          Administrator-only workspace
+src/routes/employee/             Employee-only portal
+src/routes/account/              Password change
+src/routes/api/workforce/        Role-scoped read and validated command endpoints
+tests/                           Model, access and HTTP smoke tests
+docs/ASSESSMENTS.md              Learning plan
 ```
 
-The workspace layout creates one reactive `WorkforceState` instance and provides it through Svelte context. Feature components consume the same instance. Pure calculations and validation are separated from reactive state. Employee editor creation and editing share one form component. The layout hydrates versioned local browser storage after mounting and persists reactive changes.
+## Test and build
 
-## Demo scope and limitations
-**Do not enter real employee data.** This is a single-browser demonstration, not a production HR system. No authentication, authorization, backend or synchronization is enabled. The sample dates are generated relative to the current day on initial load. Leave approvals and employment status are independent of daily attendance; reports count only marked attendance records, not expected working days. Deleting an employee removes that employee's related demo records. Local storage is neither secure nor backed up. Reset restores the initial samples.
-A production deployment needs a dedicated Supabase project, authentication and role-based access, database constraints, RLS, audit trails, server-side validation, retention/privacy policies and migration tests. No existing Supabase project is modified.
+```sh
+npm run check
+npm test
+npm run build
+node tests/http-smoke.mjs
+```
+
+The HTTP smoke suite builds an isolated temporary database, exercises login, protected pages, role/ownership restrictions, cross-origin protection, leave approval, provisioning, password change and session revocation, and deletes its temporary data. Alternatively run `npm run test:http` to build and test in one step.
+
+## Non-demo deployment
+
+This is a Node server, not a static site. For a private non-demo instance, copy `.env.example` to `.env`, set your own initial administrator email and strong unique password (12–128 characters), and configure the real public HTTPS origin. Do not publish your .env or database. On a host with a persistent local disk:
+
+```sh
+npm run build
+node --env-file=.env build
+```
+
+After initial boot, the bootstrap credentials can be removed from the environment; subsequent sign-ins use the database. Keep the DB file and directory private and back it up securely. Demo and non-demo storage are separate and cannot be reopened under the opposite mode. The production server requires a persistent volume, one Node instance, HTTPS, and appropriate proxy address/origin configuration. Deploys using ephemeral serverless disk are not suitable for this database.
+
+## Limitations and next steps
+
+This is a functional role-separated prototype intended for development and portfolio demonstration. It uses the Node 24 SQLite API and a transactional workforce document, an account table, and hashed, expiring sessions. It is **not a certified production HR system**. Do not enter confidential HR data until the deployment has had security review, monitoring, recovery/backups, account recovery, MFA, audit logging, retention/privacy review, and load testing. Public demo credentials never initialize a non-demo workspace. No dedicated Supabase VORN project was available; the local backend deliberately avoids modifying the separate EVO database and does not incur cloud charges. A dedicated Supabase database/auth integration and migration remain a separate step.
 
 ## Learn by building
-See [project assessments](docs/ASSESSMENTS.md) for comprehension questions, independent coding tasks and testing challenges based on the actual implemented features.
+
+See [project assessments](docs/ASSESSMENTS.md) for comprehension questions, independent coding tasks and testing challenges based on the real implementation.

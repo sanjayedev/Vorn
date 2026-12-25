@@ -10,7 +10,7 @@
         open: boolean;
         initial?: EmployeeDraft;
         departments: { value: string; label: string }[];
-        onSave: (draft: EmployeeDraft) => string | null;
+        onSave: (draft: EmployeeDraft) => Promise<string | null>;
     }
     let { open = $bindable(false), initial, departments, onSave }: Props = $props();
     const editing = untrack(() => Boolean(initial));
@@ -18,16 +18,18 @@
         name: "", role: "", department: "", status: "active"
     }));
     let error = $state("");
+    let busy = $state(false);
     const statuses: { value: EmployeeStatus; label: string }[] = [
         { value: "active", label: "Active" },
         { value: "on-leave", label: "On leave" },
         { value: "inactive", label: "Inactive" },
     ];
 
-    function submit(event: SubmitEvent): void {
+    async function submit(event: SubmitEvent) {
         event.preventDefault();
-        error = onSave({ ...draft }) ?? "";
-        if (!error) open = false;
+        if (busy) return;
+        busy = true;
+        try { error = (await onSave({ ...draft })) ?? ""; if (!error) open = false; } finally { busy = false; }
     }
 </script>
 
@@ -35,7 +37,7 @@
     <Dialog.Content class="sm:max-w-md">
         <Dialog.Header>
             <Dialog.Title>{editing ? "Edit employee" : "Add employee"}</Dialog.Title>
-            <Dialog.Description>{editing ? "Update the employee profile." : "Register a sample employee in this workspace."}</Dialog.Description>
+            <Dialog.Description>{editing ? "Update the employee profile." : "Register an employee in this workspace."}</Dialog.Description>
         </Dialog.Header>
         <form onsubmit={submit} class="space-y-4">
             <div class="space-y-2">
@@ -73,7 +75,7 @@
             {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
             <Dialog.Footer>
                 <Button type="button" variant="outline" onclick={() => open = false}>Cancel</Button>
-                <Button type="submit">{editing ? "Save changes" : "Add employee"}</Button>
+                <Button type="submit" disabled={busy}>{editing ? "Save changes" : "Add employee"}</Button>
             </Dialog.Footer>
         </form>
     </Dialog.Content>

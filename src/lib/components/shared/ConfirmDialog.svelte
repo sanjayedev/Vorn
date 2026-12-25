@@ -6,9 +6,10 @@
         title: string;
         description: string;
         action?: string;
-        onConfirm: () => void;
+        onConfirm: () => void | Promise<void>;
     }
     let { open = $bindable(false), title, description, action = "Confirm", onConfirm }: Props = $props();
+    let busy = $state(false);
 </script>
 
 <Dialog.Root bind:open>
@@ -19,7 +20,7 @@
         </Dialog.Header>
         <Dialog.Footer>
             <Button variant="outline" onclick={() => open = false}>Cancel</Button>
-            <Button variant="destructive" onclick={() => { onConfirm(); open = false; }}>{action}</Button>
+            <Button variant="destructive" disabled={busy} onclick={async () => { busy = true; try { await onConfirm(); open = false; } finally { busy = false; } }}>{action}</Button>
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>

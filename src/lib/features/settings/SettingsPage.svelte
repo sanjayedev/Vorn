@@ -2,18 +2,16 @@
     import { Button } from "#lib/components/ui/button/index.js";
     import { Input } from "#lib/components/ui/input/index.js";
     import PageHeading from "#lib/components/shared/PageHeading.svelte";
-    import ConfirmDialog from "#lib/components/shared/ConfirmDialog.svelte";
     import { getWorkforce } from "../workforce/workforce.context";
 
     const workforce = getWorkforce();
     let name = $state<string | null>(null);
     let pageSize = $state<number | null>(null);
     let error = $state("");
-    let resetOpen = $state(false);
 
-    function submit(event: SubmitEvent): void {
+    async function submit(event: SubmitEvent) {
         event.preventDefault();
-        error = workforce.saveSettings({ name: name ?? workforce.settings.name, pageSize: pageSize ?? workforce.settings.pageSize }) ?? "";
+        error = await workforce.saveSettings({ name: name ?? workforce.settings.name, pageSize: pageSize ?? workforce.settings.pageSize }) ?? "";
         if (!error) { name = null; pageSize = null; }
     }
 </script>
@@ -35,17 +33,8 @@
                 </select>
             </div>
             {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
-            <Button type="submit">Save preferences</Button>
+            <Button type="submit" disabled={workforce.busy}>Save preferences</Button>
         </form>
     </section>
-    <section class="rounded-xl border border-border bg-surface p-5 sm:p-6">
-        <h2 class="font-semibold">Demo data</h2>
-        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">This workspace stores sample data in this browser only. There is no authentication, server synchronization or access control. Do not enter real employee information.</p>
-        <div class="mt-5 border-t border-border pt-5">
-            <h3 class="text-sm font-medium">Restore sample workspace</h3>
-            <p class="mb-4 mt-1 text-sm text-muted-foreground">Permanently replace all local changes with the original sample records.</p>
-            <Button variant="destructive" onclick={() => resetOpen = true}>Reset demo data</Button>
-        </div>
-    </section>
+    <section class="rounded-xl border border-border bg-surface p-5 sm:p-6"><h2 class="font-semibold">Access management</h2><p class="mt-2 text-sm text-muted-foreground">Create or revoke employee sign-in credentials from Accounts. Workspace data is stored on the server.</p><a href="/accounts" class="mt-4 inline-block text-sm font-medium text-primary">Manage accounts →</a></section>
 </div>
-<ConfirmDialog bind:open={resetOpen} title="Reset demo data?" description="All employee records, attendance, requests and preferences saved in this browser will be replaced." action="Reset demo data" onConfirm={() => { workforce.resetDemo(); name = null; pageSize = null; error = ""; }} />

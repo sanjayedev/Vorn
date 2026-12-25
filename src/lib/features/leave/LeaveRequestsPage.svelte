@@ -32,9 +32,9 @@
         reason = error = "";
         open = true;
     }
-    function submit(event: SubmitEvent): void {
+    async function submit(event: SubmitEvent) {
         event.preventDefault();
-        error = workforce.addLeave({ employeeId, type, startDate: start, endDate: end, reason }) ?? "";
+        error = await workforce.addLeave({ employeeId, type, startDate: start, endDate: end, reason }) ?? "";
         if (!error) { open = false; filter = "all"; }
     }
 </script>
@@ -97,7 +97,7 @@
             </div>
             <div class="space-y-2"><label for="leave-reason" class="text-sm">Reason</label><textarea id="leave-reason" bind:value={reason} rows={3} required maxlength={250} class="w-full rounded-lg border border-border bg-background p-3 text-sm"></textarea></div>
             {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
-            <Dialog.Footer><Button type="button" variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit">Create request</Button></Dialog.Footer>
+            <Dialog.Footer><Button type="button" variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit" disabled={workforce.busy}>Create request</Button></Dialog.Footer>
         </form>
     </Dialog.Content>
 </Dialog.Root>

@@ -22,3 +22,9 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local server database (never commit private HR records)
+/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
