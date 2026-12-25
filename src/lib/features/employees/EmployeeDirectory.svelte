@@ -46,8 +46,8 @@
         editorOpen = true;
     }
 
-    function saveEmployee(draft: EmployeeDraft): string | null {
-        const error = editingId === null ? workforce.addEmployee(draft) : workforce.editEmployee(editingId, draft);
+    async function saveEmployee(draft: EmployeeDraft): Promise<string | null> {
+        const error = await (editingId === null ? workforce.addEmployee(draft) : workforce.editEmployee(editingId, draft));
         if (!error) {
             search = "";
             department = "all";
@@ -64,8 +64,8 @@
         deleteOpen = true;
     }
 
-    function removeEmployee(): void {
-        if (deleteId !== null) workforce.removeEmployee(deleteId);
+    async function removeEmployee(): Promise<void> {
+        if (deleteId !== null) await workforce.removeEmployee(deleteId);
         deleteId = null;
         currentPage = Math.min(page, totalPages);
     }
@@ -160,4 +160,4 @@
 {#if editorOpen}
     <EmployeeFormDialog bind:open={editorOpen} initial={editing} departments={formDepartments} onSave={saveEmployee} />
 {/if}
-<ConfirmDialog bind:open={deleteOpen} title="Delete employee?" description={`Remove ${deleting?.name ?? "this employee"} and their attendance and leave records from this demo workspace. This cannot be undone.`} action="Delete employee" onConfirm={removeEmployee} />
+<ConfirmDialog bind:open={deleteOpen} title="Delete employee?" description={`Remove ${deleting?.name ?? "this employee"}, their sign-in account, attendance and leave records from this workspace. This cannot be undone.`} action="Delete employee" onConfirm={removeEmployee} />

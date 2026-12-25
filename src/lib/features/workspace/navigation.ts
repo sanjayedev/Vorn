@@ -6,6 +6,7 @@ import {
     CalendarDays,
     ChartNoAxesCombined,
     Settings,
+    ShieldCheck,
     FlaskConical
 } from 'lucide-svelte';
 
@@ -30,6 +31,7 @@ export const workspaceNavigation: NavigationItem[] = [
 ];
 
 export const preferenceNavigation: NavigationItem[] = [
+    { label: 'Accounts', href: '/accounts', icon: ShieldCheck },
     { label: 'Settings', href: '/settings', icon: Settings }
 ];
 export const navGroup: NavigationGroup[] = [

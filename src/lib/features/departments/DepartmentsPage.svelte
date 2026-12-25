@@ -29,14 +29,14 @@
         error = "";
         open = true;
     }
-    function submit(event: SubmitEvent): void {
+    async function submit(event: SubmitEvent) {
         event.preventDefault();
-        error = workforce.saveDepartment(editingId, name, description) ?? "";
+        error = await workforce.saveDepartment(editingId, name, description) ?? "";
         if (!error) open = false;
     }
-    function remove(): void {
+    async function remove() {
         if (deleteId === null) return;
-        error = workforce.removeDepartment(deleteId) ?? "";
+        error = await workforce.removeDepartment(deleteId) ?? "";
         deleteId = null;
     }
 </script>
@@ -74,7 +74,7 @@
             <div class="space-y-2"><label for="department-name" class="text-sm">Department name</label><Input id="department-name" bind:value={name} required maxlength={60} /></div>
             <div class="space-y-2"><label for="department-description" class="text-sm">Description</label><textarea id="department-description" bind:value={description} maxlength={200} rows={3} class="w-full rounded-lg border border-border bg-background p-3 text-sm"></textarea></div>
             {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
-            <Dialog.Footer><Button type="button" variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit">Save department</Button></Dialog.Footer>
+            <Dialog.Footer><Button type="button" variant="outline" onclick={() => open = false}>Cancel</Button><Button type="submit" disabled={workforce.busy}>Save department</Button></Dialog.Footer>
         </form>
     </Dialog.Content>
 </Dialog.Root>

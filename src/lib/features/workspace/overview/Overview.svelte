@@ -24,7 +24,7 @@
 
 <svelte:head><title>Overview · VORN</title></svelte:head>
 <div class="space-y-7">
-    <PageHeading title="Overview" description="A live summary of your sample workforce." />
+    <PageHeading title="Overview" description="A live summary of your workforce." />
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {#each metrics as metric (metric.title)}
             <MetricCard {...metric} />

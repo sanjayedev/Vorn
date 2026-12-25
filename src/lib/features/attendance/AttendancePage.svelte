@@ -13,9 +13,9 @@
     let employees = $derived(workforce.employees.filter(item => item.status !== "inactive" || workforce.attendance.some(record => record.employeeId === item.id && record.date === date)));
     const options = [{ value: "unmarked", label: "Unmarked" }, ...attendanceOptions];
 
-    function mark(id: number, value: string): void {
+    async function mark(id: number, value: string) {
         if (value === "unmarked" || attendanceOptions.some(item => item.value === value)) {
-            error = workforce.setAttendance(id, date, value as AttendanceStatus | "unmarked") ?? "";
+            error = await workforce.setAttendance(id, date, value as AttendanceStatus | "unmarked") ?? "";
         }
     }
 </script>

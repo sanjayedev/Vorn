@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import type { LayoutProps } from "./$types";
     import Sidebar from "#lib/features/workspace/components/Sidebar.svelte";
     import Header from "#lib/features/workspace/components/Header.svelte";
@@ -9,20 +9,24 @@
     import { setWorkforce } from "../../lib/features/workforce/workforce.context";
     import { X } from "lucide-svelte";
 
-    let { children }: LayoutProps = $props();
+    let { children, data }: LayoutProps = $props();
     const workspace = new WorkspaceState();
-    const workforce = new WorkforceState();
+    const workforce = new WorkforceState(untrack(() => data.workforce));
     setWorkspace(workspace);
     setWorkforce(workforce);
+    onMount(() => {
+        const refresh = () => { void workforce.refresh(); };
+        const interval = window.setInterval(refresh, 30_000);
+        window.addEventListener("focus", refresh);
+        return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
+    });
 
-    onMount(() => workforce.hydrate());
-    $effect(() => workforce.persist());
 </script>
 
 <div class="flex h-dvh overflow-hidden bg-background">
     <Sidebar />
     <div class="flex min-w-0 flex-1 flex-col">
-        <Header />
+        <Header user={data.user} demo={data.demo} />
         <main class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <div class="mx-auto max-w-7xl">
                 {#if workforce.storageError}
