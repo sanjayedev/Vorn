@@ -2,21 +2,21 @@
 
 A role-based workforce management application with explainable staffing scenarios. Built with Svelte 5, SvelteKit, TypeScript, Tailwind 4, Bits UI, shadcn-svelte, Lucide and a server-side SQLite data store. Obsidian Editorial: charcoal surfaces and citron accents.
 
-## Run locally (Node 24 LTS)
+## Interview demo (Node 24 LTS)
 
 ```sh
 npm ci
-npm run dev
+npm run demo
 ```
 
-Open the printed Vite URL. You will be redirected to **Sign in**. Development mode defaults to an isolated SQLite sample workspace. Click Admin or Employee to prefill the appropriate sample login, then sign in.
+Open the printed Vite URL. You will be redirected to **Sign in**. The demo command starts a fresh, temporary SQLite workspace on the loopback interface, discarded when the server stops normally. Existing local databases are never reset. For ongoing local development, use `npm run dev` instead. Click Admin or Employee to prefill the appropriate sample login, then sign in.
 
 | Role | Demo email | Demo password |
 | --- | --- | --- |
 | Administrator | admin@vorn.test | VornDemo123! |
 | Employee | arun@vorn.test | VornDemo123! |
 
-These are deliberately public sample credentials, **never for real data or an internet-facing production workspace**. The demo database is saved locally as `data/demo.sqlite`. It is not browser-local storage. Old browser-only demo records are not automatically imported.
+These are deliberately public sample credentials, **never for real data or an internet-facing production workspace**. The regular development database is saved locally as `data/demo.sqlite`. It is not browser-local storage. Old browser-only demo records are not automatically imported.
 
 ## Two access levels
 
@@ -30,11 +30,15 @@ Authorization is enforced at the server hook, route actions, and command boundar
 
 Compare approved leave with a hypothetical pending-request scenario, visualize seven or fourteen calendar days of planned coverage, and inspect calculations behind individual cells. Targets are rounded up to a whole person; overlaps count once per person/date; rejected leave is excluded. This is a read-only scenario, not a forecast of attendance, work hours, schedules, holidays, skills, or productivity. It never approves/rejects requests automatically.
 
-### Recruiter demo
-1. Sign in as admin and open Coverage Lab.
-2. Toggle pending requests, adjust the coverage threshold and select a cell to explain its calculation.
-3. Sign out and sign in as employee, submit a leave request, and observe that the employee cannot open admin routes.
-4. Sign in as admin and approve the request; return to the employee view to see the decision.
+### Three-minute recruiter demo
+1. Sign in as admin and open Coverage Lab. Toggle pending requests and adjust the target to explore the staffing trade-off.
+2. Open Leave requests and choose **Review impact** on a pending request. Compare approved-only coverage against the same roster with just that request included. Explain headcount targets, overlap handling, and why this is advisory rather than automatic approval.
+3. Make a decision, then inspect **Decision history**. The request change and history event are committed together; failed transitions write neither.
+4. Sign out and sign in as employee. Submit a future-dated request and demonstrate that admin URLs redirect back to the employee portal. Sign back in as admin, review and decide that request, then return to the employee view.
+
+The review previews up to 31 calendar days of a single request. The administrator-only timeline shows the latest 50 actual submission, approval, rejection and withdrawal events, without reasons, credentials or session tokens. It records roles, not named actors; it is not a complete compliance audit system.
+
+**Interview talking points:** explain the pure coverage model, derived UI state, context injection, handling of overlapping requests, server-side ownership checks, and atomic persistence. See [practice tasks](docs/ASSESSMENTS.md).
 
 ## Architecture
 
@@ -77,7 +81,7 @@ After initial boot, the bootstrap credentials can be removed from the environmen
 
 ## Limitations and next steps
 
-This is a functional role-separated prototype intended for development and portfolio demonstration. It uses the Node 24 SQLite API and a transactional workforce document, an account table, and hashed, expiring sessions. It is **not a certified production HR system**. Do not enter confidential HR data until the deployment has had security review, monitoring, recovery/backups, account recovery, MFA, audit logging, retention/privacy review, and load testing. Public demo credentials never initialize a non-demo workspace. No dedicated Supabase VORN project was available; the local backend deliberately avoids modifying the separate EVO database and does not incur cloud charges. A dedicated Supabase database/auth integration and migration remain a separate step.
+This is a functional role-separated prototype intended for development and portfolio demonstration. It uses the Node 24 SQLite API and a transactional workforce document, an account table, and hashed, expiring sessions. It is **not a certified production HR system**. Do not enter confidential HR data until the deployment has had security review, monitoring, recovery/backups, account recovery, MFA, comprehensive actor-attributed audit logging, retention/privacy review, and load testing. Public demo credentials never initialize a non-demo workspace. No dedicated Supabase VORN project was available; the local backend deliberately avoids modifying the separate EVO database and does not incur cloud charges. A dedicated Supabase database/auth integration and migration remain a separate step.
 
 ## Learn by building
 

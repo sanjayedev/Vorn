@@ -4,7 +4,7 @@ import { backend } from "../../../lib/server/backend.ts";
 import { CommandError } from "../../../lib/server/commands.ts";
 
 export const GET: RequestHandler = ({ locals }) => locals.user
-    ? json({ data: backend().view(locals.user) })
+    ? json(backend().snapshot(locals.user))
     : json({ error: "Sign in required." }, { status: 401 });
 export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
     if (!locals.user) return json({ error: "Sign in required." }, { status: 401 });

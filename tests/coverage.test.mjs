@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarDates, planCoverage, summarizeCoverage } from "../src/lib/features/coverage/coverage.model.ts";
+import { calendarDates, planCoverage, summarizeCoverage, previewLeaveImpact } from "../src/lib/features/coverage/coverage.model.ts";
 
 const date = "2026-12-24";
 const employee = (id, department, status = "active") => ({ id, department, status, name: "Sample", role: "Sample role" });
@@ -66,4 +66,26 @@ test("scenario can deepen an existing gap without creating a new gap-day", () =>
     assert.deepEqual(summarizeCoverage(teams), {
         baselineGaps: 1, scenarioGaps: 1, additionalGapDays: 0, shortfallPersonDays: 2, affectedTeams: 1,
     });
+});
+
+test("single-request review isolates other pending leave and preserves the source", () => {
+    const data = fixture();
+    data.leave.push(leave(7, 3, "pending"));
+    const before = structuredClone(data);
+    const result = previewLeaveImpact(data, 3, 60);
+    assert.equal(result.totalDays, 1);
+    assert.equal(result.team.days[0].baselineAvailable, 2);
+    assert.equal(result.team.days[0].scenarioAvailable, 1);
+    assert.equal(result.extraShortfallPersonDays, 1);
+    assert.equal(previewLeaveImpact(data, 2, 60).extraShortfallPersonDays, 0);
+    assert.equal(previewLeaveImpact(data, 1), null);
+    assert.equal(previewLeaveImpact(data, 999), null);
+    assert.deepEqual(data, before);
+});
+test("long leave requests explicitly report a bounded preview", () => {
+    const data = fixture();
+    data.leave.push(leave(7, 2, "pending", "2026-12-24", "2027-02-01"));
+    const result = previewLeaveImpact(data, 7);
+    assert.equal(result.totalDays, 40);
+    assert.equal(result.previewDays, 31);
 });

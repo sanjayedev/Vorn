@@ -84,3 +84,26 @@ test("file-backed workspace survives restart and revoked accounts lose every ses
         assert.throws(()=>new Database(file,false,{email:"owner@example.test",password:"PrivatePassword123!"}), /separate database/);
     } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+test("leave activity is transactional, admin-only and excludes reasons", () => {
+    const db = new Database(":memory:", true);
+    try {
+        const a = db.login("admin@vorn.test","VornDemo123!","127.0.0.1").actor;
+        const e = db.login("arun@vorn.test","VornDemo123!","127.0.0.1").actor;
+        const response = db.mutate(e,{kind:"addLeave",draft:{...draft,startDate:offsetDate(20),endDate:offsetDate(21)}});
+        assert.equal("activity" in response, false);
+        assert.equal("activity" in db.snapshot(e), false);
+        assert.throws(() => db.leaveActivity(e), {status:403});
+        const request = db.view(e).leave.at(-1);
+        assert.equal(db.leaveActivity(a)[0].event, "submitted");
+        assert.equal(db.leaveActivity(a)[0].actorRole, "employee");
+        assert.equal(db.leaveActivity(a)[0].requestId, request.id);
+        assert.equal("reason" in db.leaveActivity(a)[0], false);
+        const approval = db.mutate(a,{kind:"decideLeave",id:request.id,decision:"approved"});
+        assert.equal(approval.activity[0].event, "approved");
+        assert.equal(approval.activity[0].actorRole, "admin");
+        assert.equal(approval.activity[0].requestId, request.id);
+        assert.throws(() => db.mutate(a,{kind:"decideLeave",id:request.id,decision:"approved"}));
+        assert.equal(db.leaveActivity(a).length, 2);
+    } finally { db.close(); }
+});

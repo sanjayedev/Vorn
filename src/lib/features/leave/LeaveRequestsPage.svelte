@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Plus } from "lucide-svelte";
+    import { Plus, ArrowRight, History } from "lucide-svelte";
     import { Button } from "#lib/components/ui/button/index.js";
     import { Input } from "#lib/components/ui/input/index.js";
     import * as Dialog from "#lib/components/ui/dialog/index.js";
@@ -8,7 +8,10 @@
     import { daysBetween, localDate } from "../workforce/workforce.model";
     import { leaveTypeLabels, type LeaveType, type LeaveStatus } from "../workforce/workforce.types";
 
+    import LeaveReview from "./LeaveReview.svelte";
     const workforce = getWorkforce();
+    let reviewOpen = $state(false);
+    let reviewId = $state<number | null>(null);
     const statuses = ["pending", "approved", "rejected"] as const;
     const badgeClasses: Record<LeaveStatus, string> = {
         pending: "bg-amber-500/10 text-amber-400",
@@ -72,16 +75,25 @@
                     <p class="mt-2 break-words text-sm text-muted-foreground">{request.reason}</p>
                 </div>
                 {#if request.status === "pending"}
-                    <div class="flex gap-2">
-                        <Button variant="outline" onclick={() => workforce.decideLeave(request.id, "rejected")}>Reject</Button>
-                        <Button onclick={() => workforce.decideLeave(request.id, "approved")}>Approve</Button>
-                    </div>
+                    <Button disabled={workforce.busy} onclick={() => { reviewId = request.id; reviewOpen = true; }}>Review impact <ArrowRight size={15}/></Button>
                 {/if}
             </article>
         {:else}
             <p class="rounded-xl border border-border p-8 text-center text-sm text-muted-foreground">No matching leave requests.</p>
         {/each}
     </div>
+    <section class="rounded-xl border border-border bg-surface p-5">
+        <div class="flex items-center gap-2"><History size={17} class="text-primary"/><h2 class="font-semibold">Decision history</h2></div>
+        <p class="mt-1 text-xs text-muted-foreground">Latest 50 recorded leave transitions. Sample records created before logging began are not included.</p>
+        <div class="mt-4 divide-y divide-border">
+            {#each workforce.activity as entry (entry.id)}
+                <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div><p class="text-sm font-medium">{workforce.employees.find(item => item.id === entry.employeeId)?.name ?? "Former employee"} <span class="font-normal text-muted-foreground">· Request #{entry.requestId}</span></p><p class="mt-1 text-xs text-muted-foreground">{entry.actorRole === "admin" ? "Administrator" : "Employee"} · {entry.occurredAt.slice(0, 10)} {entry.occurredAt.slice(11, 16)} UTC</p></div>
+                    <span class="rounded-full px-2.5 py-1 text-xs capitalize {entry.event === 'approved' ? 'bg-primary/10 text-primary' : entry.event === 'rejected' ? 'bg-danger/10 text-danger' : 'bg-elevated text-muted-foreground'}">{entry.event}</span>
+                </div>
+            {:else}<p class="py-4 text-sm text-muted-foreground">No recorded changes yet. Submit, approve, reject or withdraw a leave request to see its history.</p>{/each}
+        </div>
+    </section>
     <p class="text-xs text-muted-foreground">Leave decisions do not change attendance records automatically.</p>
 </div>
 
@@ -101,3 +113,5 @@
         </form>
     </Dialog.Content>
 </Dialog.Root>
+
+{#if reviewOpen}<LeaveReview bind:open={reviewOpen} requestId={reviewId}/>{/if}
