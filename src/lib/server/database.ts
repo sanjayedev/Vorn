@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { randomBytes, createHash, scryptSync, timingSafeEqual } from "node:crypto";
 import { applyCommand, CommandError, initialWorkspace, viewFor, type Actor } from "./commands.ts";
 import { restoreData } from "../features/workforce/workforce.model.ts";
-import type { WorkforceData } from "../features/workforce/workforce.types";
+import type { WorkforceData, LeaveActivity } from "../features/workforce/workforce.types";
 
 const SESSION_SECONDS = 8 * 60 * 60;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -46,6 +46,14 @@ export class Database {
             CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
             CREATE TABLE IF NOT EXISTS login_limits (identifier TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL) STRICT;
             CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id = 1), data TEXT NOT NULL, next_id INTEGER NOT NULL) STRICT;
+            CREATE TABLE IF NOT EXISTS leave_activity (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id INTEGER NOT NULL,
+                employee_id INTEGER NOT NULL,
+                event TEXT NOT NULL CHECK(event IN ('submitted','approved','rejected','withdrawn')),
+                actor_role TEXT NOT NULL CHECK(actor_role IN ('admin','employee')),
+                occurred_at TEXT NOT NULL
+            ) STRICT;
         `);
         try { this.transaction(() => {
             this.db.prepare("INSERT OR IGNORE INTO configuration VALUES (1, ?)").run(demo ? 1 : 0);
@@ -77,12 +85,35 @@ export class Database {
         return restoreData(row.data);
     }
     view(actor: Actor) { return viewFor(this.read(), actor); }
+    leaveActivity(actor: Actor): LeaveActivity[] {
+        if (actor.role !== "admin") throw new CommandError("Administrator access required.", 403);
+        return this.db.prepare(`SELECT id, request_id AS requestId, employee_id AS employeeId,
+            event, actor_role AS actorRole, occurred_at AS occurredAt
+            FROM leave_activity ORDER BY id DESC LIMIT 50`).all() as LeaveActivity[];
+    }
+    snapshot(actor: Actor) {
+        return { data: this.view(actor), ...(actor.role === "admin" ? { activity: this.leaveActivity(actor) } : {}) };
+    }
     mutate(actor: Actor, command: unknown) {
         return this.transaction(() => {
             const row = this.db.prepare("SELECT data, next_id FROM workspace WHERE id = 1").get() as { data: string; next_id: number };
             const data = restoreData(row.data);
             let next = row.next_id;
+            const previousRequests = data.leave.map(item => ({ ...item }));
             const notice = applyCommand(data, actor, command, () => next++);
+            // ApplyCommand has validated the shape, permissions and transition.
+            const validated = command as import("./commands.ts").Command;
+            if (validated.kind === "addLeave" || validated.kind === "decideLeave" || validated.kind === "cancelLeave") {
+                const request = validated.kind === "addLeave"
+                    ? data.leave.find(item => item.id === next - 1)
+                    : previousRequests.find(item => item.id === validated.id);
+                const event = validated.kind === "addLeave" ? "submitted"
+                    : validated.kind === "cancelLeave" ? "withdrawn" : validated.decision;
+                if (!request) throw new Error("Leave transition is missing its record.");
+                // No reason, password, email or session token is stored in the timeline.
+                this.db.prepare("INSERT INTO leave_activity(request_id,employee_id,event,actor_role,occurred_at) VALUES (?,?,?,?,?)")
+                    .run(request.id, request.employeeId, event, actor.role, new Date().toISOString());
+            }
             this.db.prepare("UPDATE workspace SET data = ?, next_id = ? WHERE id = 1").run(JSON.stringify(data), next);
             // Remove credentials for deleted employees and revoke inactive employees' sessions.
             const users = this.db.prepare("SELECT id, employee_id FROM users WHERE role = 'employee'").all() as {id: number; employee_id: number}[];
@@ -91,7 +122,7 @@ export class Database {
                 if (!employee) this.db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
                 else if (employee.status === "inactive") this.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
             }
-            return { data: viewFor(data, actor), notice };
+            return { data: viewFor(data, actor), notice, ...(actor.role === "admin" ? { activity: this.leaveActivity(actor) } : {}) };
         });
     }
     private takeAttempt(identifier: string, limit: number) {

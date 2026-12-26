@@ -86,3 +86,33 @@ export function summarizeCoverage(teams: CoverageTeam[]) {
         affectedTeams: teams.filter(team => team.days.some(day => day.scenarioGap > 0)).length,
     };
 }
+
+/** Isolate one pending request from all other pending requests, preserving approved leave. */
+export function previewLeaveImpact(
+    data: Pick<WorkforceData, "employees" | "departments" | "leave">,
+    requestId: number,
+    target = 75,
+) {
+    const request = data.leave.find(item => item.id === requestId && item.status === "pending");
+    if (!request) return null;
+    const employee = data.employees.find(item => item.id === request.employeeId && item.status !== "inactive");
+    const department = data.departments.find(item => item.name === employee?.department);
+    if (!employee || !department) return null;
+    const totalDays = Math.round((Date.parse(request.endDate) - Date.parse(request.startDate)) / 86_400_000) + 1;
+    if (!Number.isInteger(totalDays) || totalDays < 1) return null;
+    // Bound expensive previews; the review clearly states when it covers only part of a long request.
+    const dates = calendarDates(request.startDate, Math.min(totalDays, 31));
+    if (!dates.length) return null;
+    const [team] = planCoverage({
+        employees: data.employees,
+        departments: [department],
+        leave: data.leave.filter(item => item.status === "approved" || item.id === requestId),
+    }, dates, target, true);
+    return {
+        team,
+        totalDays,
+        previewDays: dates.length,
+        ...summarizeCoverage([team]),
+        extraShortfallPersonDays: team.days.reduce((sum, day) => sum + day.scenarioGap - day.baselineGap, 0),
+    };
+}

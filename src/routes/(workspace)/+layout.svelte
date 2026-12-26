@@ -11,7 +11,7 @@
 
     let { children, data }: LayoutProps = $props();
     const workspace = new WorkspaceState();
-    const workforce = new WorkforceState(untrack(() => data.workforce));
+    const workforce = new WorkforceState(untrack(() => data.workforce), untrack(() => data.activity));
     setWorkspace(workspace);
     setWorkforce(workforce);
     onMount(() => {

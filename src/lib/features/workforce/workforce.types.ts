@@ -54,3 +54,12 @@ export const leaveTypeLabels: Record<LeaveType, string> = {
     sick: "Sick leave",
     personal: "Personal leave",
 };
+
+export type LeaveActivity = {
+    id: number;
+    requestId: number;
+    employeeId: number;
+    event: "submitted" | "approved" | "rejected" | "withdrawn";
+    actorRole: "admin" | "employee";
+    occurredAt: string;
+};

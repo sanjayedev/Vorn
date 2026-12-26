@@ -1,14 +1,16 @@
 import type { EmployeeDraft } from "../employees/employee.types";
-import type { AttendanceStatus, LeaveDraft, WorkforceData, WorkspaceSettings } from "./workforce.types";
+import type { AttendanceStatus, LeaveDraft, WorkforceData, WorkspaceSettings, LeaveActivity } from "./workforce.types";
 import type { Command } from "../../server/commands";
 
 export class WorkforceState {
     #data = $state<WorkforceData>({ employees: [], departments: [], attendance: [], leave: [], settings: {name:"VORN", pageSize:10} });
+    #activity = $state<LeaveActivity[]>([]);
     #requestVersion = 0;
     busy = $state(false);
     storageError = $state("");
     notice = $state("");
-    constructor(initial: WorkforceData) { this.#data = initial; }
+    constructor(initial: WorkforceData, activity: LeaveActivity[] = []) { this.#data = initial; this.#activity = activity; }
+    get activity() { return this.#activity; }
     get data() { return this.#data; }
     get employees() { return this.#data.employees; }
     get departments() { return this.#data.departments; }
@@ -24,7 +26,7 @@ export class WorkforceState {
             if (response.status === 401) { window.location.assign("/login"); return; }
             if (!response.ok) return;
             const result = await response.json();
-            if (version === this.#requestVersion && !this.busy) this.#data = result.data;
+            if (version === this.#requestVersion && !this.busy) { this.#data = result.data; this.#activity = result.activity ?? []; }
         } catch { /* Keep the last confirmed state when a background refresh fails. */ }
     }
 
@@ -39,6 +41,7 @@ export class WorkforceState {
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || "Could not save the change.");
             this.#data = result.data;
+            this.#activity = result.activity ?? [];
             this.notice = result.notice;
             return null;
         } catch (error) {

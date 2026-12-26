@@ -24,3 +24,9 @@ Read the stated files, then attempt each task without copying the implementation
 - Verification: tests, accessibility and error states (15%)
 
 Final challenge: start a separate branch, rebuild the employee workflow from a blank feature folder, and present a five-minute architecture walkthrough. Compare your implementation against VORN only after the first attempt.
+
+## Interview prototype challenge: leave decisions
+- Explain how `previewLeaveImpact` differs from the all-pending scenario. Trace its inputs to the team-day output; test overlapping approved and pending leave by hand.
+- Implement a status filter and accessible keyboard navigation for the decision history without modifying the command API.
+- Explain why a failed decision must not create an event, and write a regression test for rejected requests and employee access.
+- Explain why the demo launcher uses a new temporary database rather than deleting existing local data.
