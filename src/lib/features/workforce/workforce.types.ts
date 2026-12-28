@@ -12,6 +12,18 @@ export interface AttendanceRecord {
     employeeId: number;
     date: string;
     status: AttendanceStatus;
+    checkInAt?: string;
+    checkOutAt?: string;
+}
+
+export interface AttendanceCorrection {
+    id: number;
+    employeeId: number;
+    date: string;
+    reason: string;
+    requestedAt: string;
+    status: "pending" | "resolved" | "dismissed";
+    resolvedAt?: string;
 }
 
 export type LeaveStatus = "pending" | "approved" | "rejected";
@@ -38,6 +50,7 @@ export interface WorkforceData {
     employees: Employee[];
     departments: Department[];
     attendance: AttendanceRecord[];
+    attendanceCorrections: AttendanceCorrection[];
     leave: LeaveRequest[];
     settings: WorkspaceSettings;
 }

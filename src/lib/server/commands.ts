@@ -1,6 +1,9 @@
-import type { WorkforceData, LeaveDraft, WorkspaceSettings, AttendanceStatus } from "../features/workforce/workforce.types";
+import type { WorkforceData, LeaveDraft, WorkspaceSettings, AttendanceStatus, AttendanceRecord } from "../features/workforce/workforce.types";
 import type { EmployeeDraft } from "../features/employees/employee.types";
-import { demoData, nextId, isDate, validateEmployee, validateLeave } from "../features/workforce/workforce.model.ts";
+import { demoData, nextId, isDate, validateEmployee, validateLeave, localDate } from "../features/workforce/workforce.model.ts";
+
+import { checkInBlocked, openAttendance, validAttendanceTimes } from "../features/attendance/attendance.model.ts";
+import { attendanceInput, parseAttendanceInput } from "../features/workforce/workspace-time.ts";
 
 export type Actor = { id: number; email: string; role: "admin" | "employee"; employeeId: number | null };
 export type Command =
@@ -10,6 +13,11 @@ export type Command =
     | { kind: "saveDepartment"; id: number | null; name: string; description: string }
     | { kind: "removeDepartment"; id: number }
     | { kind: "setAttendance"; employeeId: number; date: string; status: AttendanceStatus | "unmarked" }
+    | { kind: "checkIn" }
+    | { kind: "checkOut" }
+    | { kind: "requestAttendanceCorrection"; date: string; reason: string }
+    | { kind: "correctAttendance"; employeeId: number; date: string; status: AttendanceStatus | "unmarked"; checkIn: string; checkOut: string; expected: string; correctionId?: number }
+    | { kind: "dismissAttendanceCorrection"; id: number }
     | { kind: "addLeave"; draft: LeaveDraft }
     | { kind: "decideLeave"; id: number; decision: "approved" | "rejected" }
     | { kind: "cancelLeave"; id: number }
@@ -48,9 +56,9 @@ function leaveDraft(value: unknown, employeeId?: number): LeaveDraft {
 }
 
 /** Pure server-side command handler. No client snapshot or role claim is trusted. */
-export function applyCommand(data: WorkforceData, actor: Actor, input: unknown, allocate: (items: { id: number }[]) => number = nextId): string {
+export function applyCommand(data: WorkforceData, actor: Actor, input: unknown, allocate: (items: { id: number }[]) => number = nextId, now = new Date()): string {
     const cmd = record(input);
-    if (actor.role !== "admin" && cmd.kind !== "addLeave" && cmd.kind !== "cancelLeave") throw new CommandError("Administrator access required.", 403);
+    if (actor.role !== "admin" && !["addLeave", "cancelLeave", "checkIn", "checkOut", "requestAttendanceCorrection"].includes(String(cmd.kind))) throw new CommandError("Administrator access required.", 403);
     if (actor.role === "employee" && (!actor.employeeId || !data.employees.some(e => e.id === actor.employeeId && e.status !== "inactive"))) throw new CommandError("Employee access is unavailable.", 403);
     switch (cmd.kind) {
         case "addEmployee": {
@@ -73,6 +81,7 @@ export function applyCommand(data: WorkforceData, actor: Actor, input: unknown, 
             data.employees = data.employees.filter(e => e.id !== employeeId);
             data.attendance = data.attendance.filter(e => e.employeeId !== employeeId);
             data.leave = data.leave.filter(e => e.employeeId !== employeeId);
+            data.attendanceCorrections = data.attendanceCorrections.filter(e => e.employeeId !== employeeId);
             return "Employee and related records removed.";
         }
         case "saveDepartment": {
@@ -103,9 +112,87 @@ export function applyCommand(data: WorkforceData, actor: Actor, input: unknown, 
             const date = string(cmd.date, 10);
             const status = choice(cmd.status, ["present", "remote", "absent", "on-leave", "unmarked"] as const);
             if (!isDate(date) || !data.employees.some(e => e.id === employeeId)) fail("Invalid employee or date.");
-            data.attendance = data.attendance.filter(a => !(a.employeeId === employeeId && a.date === date));
-            if (status !== "unmarked") data.attendance.push({ employeeId, date, status });
+            const existing = data.attendance.find(a => a.employeeId === employeeId && a.date === date);
+            if (existing?.checkInAt && status !== "present" && status !== "remote") {
+                throw new CommandError("Use Correct attendance to change a record with check-in times.", 409);
+            }
+            if (existing && status !== "unmarked") existing.status = status;
+            else if (status === "unmarked") data.attendance = data.attendance.filter(a => a !== existing);
+            else data.attendance.push({ employeeId, date, status });
             return "Attendance updated.";
+        }
+        case "checkIn":
+        case "checkOut": {
+            if (actor.role !== "employee" || !actor.employeeId) throw new CommandError("Employee access required.", 403);
+            // No employee ID, date or timestamp from the browser is accepted.
+            if (Object.keys(cmd).some(key => key !== "kind")) fail("Attendance uses the signed-in employee and server time.");
+            const employeeId = actor.employeeId;
+            const date = localDate(now);
+            const instant = now.toISOString();
+            const records = data.attendance.filter(a => a.employeeId === employeeId);
+            if (cmd.kind === "checkOut") {
+                const open = openAttendance(records);
+                if (!open?.checkInAt) throw new CommandError("No open check-in to close.", 409);
+                if (instant < open.checkInAt) throw new CommandError("Server time precedes check-in. Contact your administrator.", 409);
+                open.checkOutAt = instant;
+                return "Checked out successfully.";
+            }
+            const blocked = checkInBlocked(data, employeeId, date);
+            if (blocked) throw new CommandError(blocked, 409);
+            const current = records.find(a => a.date === date);
+            if (current) current.checkInAt = instant;
+            else data.attendance.push({ employeeId, date, status: "present", checkInAt: instant });
+            return "Checked in successfully.";
+        }
+        case "requestAttendanceCorrection": {
+            if (actor.role !== "employee" || !actor.employeeId) throw new CommandError("Employee access required.", 403);
+            if (Object.keys(cmd).some(key => !["kind", "date", "reason"].includes(key))) fail("Invalid correction request.");
+            const date = string(cmd.date, 10);
+            const reason = string(cmd.reason, 250);
+            if (!isDate(date) || date > localDate(now) || !reason) fail("Choose today or a past date and explain the correction.");
+            if (data.attendanceCorrections.some(item => item.employeeId === actor.employeeId && item.date === date && item.status === "pending")) {
+                throw new CommandError("A correction is already pending for this date.", 409);
+            }
+            data.attendanceCorrections.push({ id: allocate(data.attendanceCorrections), employeeId: actor.employeeId, date, reason, requestedAt: now.toISOString(), status: "pending" });
+            return "Attendance correction requested.";
+        }
+        case "correctAttendance": {
+            const employeeId = id(cmd.employeeId);
+            const date = string(cmd.date, 10);
+            const status = choice(cmd.status, ["present", "remote", "absent", "on-leave", "unmarked"] as const);
+            if (!isDate(date) || date > localDate(now) || !data.employees.some(e => e.id === employeeId)) fail("Invalid employee or date.");
+            const inputIn = string(cmd.checkIn, 16);
+            const inputOut = string(cmd.checkOut, 16);
+            const existing = data.attendance.find(a => a.employeeId === employeeId && a.date === date);
+            if (string(cmd.expected, 500) !== JSON.stringify(existing ?? null)) throw new CommandError("Attendance changed since you opened it. Reopen the correction.", 409);
+            // Preserve exact seconds when an administrator leaves a timestamp unchanged.
+            const checkInAt = inputIn ? (inputIn === attendanceInput(existing?.checkInAt) ? existing?.checkInAt : parseAttendanceInput(inputIn)) : undefined;
+            const checkOutAt = inputOut ? (inputOut === attendanceInput(existing?.checkOutAt) ? existing?.checkOutAt : parseAttendanceInput(inputOut)) : undefined;
+            if ((inputIn && !checkInAt) || (inputOut && !checkOutAt)) fail("Enter valid IST date and time values.");
+            if (status === "unmarked" && (checkInAt || checkOutAt)) fail("Clear both times before removing attendance.");
+            const correction = cmd.correctionId === undefined ? undefined : data.attendanceCorrections.find(c => c.id === cmd.correctionId && c.employeeId === employeeId && c.date === date && c.status === "pending");
+            if (cmd.correctionId !== undefined && !correction) throw new CommandError("Correction request is no longer pending.", 409);
+            const next = { employeeId, date, status, ...(checkInAt ? { checkInAt } : {}), ...(checkOutAt ? { checkOutAt } : {}) };
+            if (status !== "unmarked" && !validAttendanceTimes(next as AttendanceRecord)) fail("Times must match the attendance date, and check-out must follow check-in.");
+            if ([checkInAt, checkOutAt].some(value => value && value > now.toISOString())) fail("Attendance times cannot be in the future.");
+            if (checkInAt && !checkOutAt && data.attendance.some(a => a.employeeId === employeeId && a.date !== date && a.checkInAt && !a.checkOutAt)) {
+                throw new CommandError("Close the other open attendance record first.", 409);
+            }
+            if (checkInAt && data.attendance.some(a => a.employeeId === employeeId && a.date !== date && a.checkInAt
+                && a.checkInAt < (checkOutAt ?? now.toISOString()) && checkInAt < (a.checkOutAt ?? now.toISOString()))) {
+                throw new CommandError("Corrected times overlap another attendance record.", 409);
+            }
+            data.attendance = data.attendance.filter(a => !(a.employeeId === employeeId && a.date === date));
+            if (status !== "unmarked") data.attendance.push(next as AttendanceRecord);
+            if (correction) { correction.status = "resolved"; correction.resolvedAt = now.toISOString(); }
+            return correction ? "Attendance corrected and request resolved." : "Attendance corrected.";
+        }
+        case "dismissAttendanceCorrection": {
+            const correction = data.attendanceCorrections.find(c => c.id === cmd.id && c.status === "pending");
+            if (!correction) throw new CommandError("Correction request is no longer pending.", 409);
+            correction.status = "dismissed";
+            correction.resolvedAt = now.toISOString();
+            return "Correction request dismissed.";
         }
         case "addLeave": {
             const draft = leaveDraft(cmd.draft, actor.role === "employee" ? actor.employeeId! : undefined);
@@ -145,9 +232,9 @@ export function viewFor(data: WorkforceData, actor: Actor): WorkforceData {
     if (actor.role === "admin") return data;
     const employees = data.employees.filter(e => e.id === actor.employeeId && e.status !== "inactive");
     const departments = new Set(employees.map(e => e.department));
-    return { employees, departments: data.departments.filter(d => departments.has(d.name)), attendance: data.attendance.filter(a => employees.some(e => e.id === a.employeeId)), leave: data.leave.filter(l => employees.some(e => e.id === l.employeeId)), settings: data.settings };
+    return { employees, departments: data.departments.filter(d => departments.has(d.name)), attendance: data.attendance.filter(a => employees.some(e => e.id === a.employeeId)), attendanceCorrections: data.attendanceCorrections.filter(c => employees.some(e => e.id === c.employeeId)), leave: data.leave.filter(l => employees.some(e => e.id === l.employeeId)), settings: data.settings };
 }
 
 export function initialWorkspace(demo: boolean): WorkforceData {
-    return demo ? demoData() : { employees: [], departments: [], attendance: [], leave: [], settings: { name: "VORN workspace", pageSize: 10 } };
+    return demo ? demoData() : { employees: [], departments: [], attendance: [], attendanceCorrections: [], leave: [], settings: { name: "VORN workspace", pageSize: 10 } };
 }

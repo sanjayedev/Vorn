@@ -30,3 +30,10 @@ Final challenge: start a separate branch, rebuild the employee workflow from a b
 - Implement a status filter and accessible keyboard navigation for the decision history without modifying the command API.
 - Explain why a failed decision must not create an event, and write a regression test for rejected requests and employee access.
 - Explain why the demo launcher uses a new temporary database rather than deleting existing local data.
+
+## Attendance interview challenge
+- Explain why employee identity, UTC timestamps and transition checks belong to the server, not browser state.
+- Trace a check-in through a SvelteKit form action, command handler and SQLite transaction; write a test for a duplicate check-in.
+- Explain why the workspace date is computed in IST, and how an overnight check-out remains tied to the original date.
+- Extend the pure duration model for multiple work intervals, preserving old records and avoiding overlap.
+- Explain why a correction form includes its original record snapshot, and identify what happens if the employee checks out while the admin is editing.

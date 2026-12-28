@@ -3,7 +3,7 @@ import type { AttendanceStatus, LeaveDraft, WorkforceData, WorkspaceSettings, Le
 import type { Command } from "../../server/commands";
 
 export class WorkforceState {
-    #data = $state<WorkforceData>({ employees: [], departments: [], attendance: [], leave: [], settings: {name:"VORN", pageSize:10} });
+    #data = $state<WorkforceData>({ employees: [], departments: [], attendance: [], attendanceCorrections: [], leave: [], settings: {name:"VORN", pageSize:10} });
     #activity = $state<LeaveActivity[]>([]);
     #requestVersion = 0;
     busy = $state(false);
@@ -15,6 +15,7 @@ export class WorkforceState {
     get employees() { return this.#data.employees; }
     get departments() { return this.#data.departments; }
     get attendance() { return this.#data.attendance; }
+    get attendanceCorrections() { return this.#data.attendanceCorrections; }
     get leave() { return this.#data.leave; }
     get settings() { return this.#data.settings; }
 
@@ -55,6 +56,8 @@ export class WorkforceState {
     saveDepartment(id: number | null, name: string, description: string) { return this.execute({ kind:"saveDepartment", id, name, description }); }
     removeDepartment(id: number) { return this.execute({ kind:"removeDepartment", id }); }
     setAttendance(employeeId: number, date: string, status: AttendanceStatus | "unmarked") { return this.execute({ kind:"setAttendance", employeeId, date, status }); }
+    correctAttendance(command: Extract<Command, { kind: "correctAttendance" }>) { return this.execute(command); }
+    dismissAttendanceCorrection(id: number) { return this.execute({ kind: "dismissAttendanceCorrection", id }); }
     addLeave(draft: LeaveDraft) { return this.execute({ kind:"addLeave", draft }); }
     decideLeave(id: number, decision: "approved" | "rejected") { return this.execute({ kind:"decideLeave", id, decision }); }
     saveSettings(settings: WorkspaceSettings) { return this.execute({ kind:"saveSettings", settings }); }
