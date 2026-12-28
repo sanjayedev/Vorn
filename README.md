@@ -21,10 +21,16 @@ These are deliberately public sample credentials, **never for real data or an in
 ## Two access levels
 
 - **Administrator**: overview, employee and department CRUD, attendance, leave decisions, Coverage Lab, reports/CSV, settings, and accounts. Create an employee record first, then use Accounts to provision that employee's login. Revoking an account ends its sessions. Deleting an employee removes their account and related records; deactivation blocks sign-in.
-- **Employee**: own profile, recorded attendance, own requests, submit leave and withdraw pending requests. They cannot access administrative routes or other employees' records, nor approve leave.
+- **Employee**: own profile, self-service check-in/check-out, attendance history and correction requests, submit leave and withdraw pending requests. They cannot access administrative routes or other employees' records, nor approve leave.
 - **Account**: authenticated password change, which revokes all existing sessions; sign out is available in both workspaces.
 
 Authorization is enforced at the server hook, route actions, and command boundary. The role and employee link come from the session's database account, never from request body fields. The shared workforce client state sends commands; the server validates and commits each command before sending an authorized view back to the browser. Administrator and employee views refresh periodically and when focused.
+
+## Employee time clock
+- Sign in as Arun, press **Check in**, then **Check out**. The server derives the employee from the authenticated session and records UTC timestamps; repeated punches and manual client timestamps are rejected.
+- Attendance dates and time displays use the prototype's fixed workspace timezone, **Asia/Kolkata (IST)**. A shift that crosses midnight belongs to the check-in date. Only one interval per employee per day is supported; open intervals must be closed before a new check-in.
+- Admin Attendance shows actual punch times, elapsed duration, and a correction inbox. The employee can request a correction for a past or current day. Admin can correct times/status and resolve the request together, or dismiss it. A stale correction form cannot overwrite a newer punch.
+- Existing status-only records remain valid. No invented times, location monitoring, biometrics, break deductions, payroll calculations or proof of physical presence. CSV records contain UTC punches and completed elapsed minutes.
 
 ## Signature feature: Coverage Lab
 

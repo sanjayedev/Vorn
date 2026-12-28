@@ -4,6 +4,7 @@
     import { Input } from "#lib/components/ui/input/index.js";
     import PageHeading from "#lib/components/shared/PageHeading.svelte";
     import { getWorkforce } from "../workforce/workforce.context";
+    import { workedMinutes } from "../attendance/attendance.model";
     import { csv, localDate } from "../workforce/workforce.model";
     import { attendanceOptions, leaveTypeLabels } from "../workforce/workforce.types";
 
@@ -26,7 +27,7 @@
         if (kind === "employees") {
             rows = [["ID", "Name", "Role", "Department", "Status"], ...workforce.employees.map(item => [item.id, item.name, item.role, item.department, item.status])];
         } else if (kind === "attendance") {
-            rows = [["Employee ID", "Employee", "Date", "Status"], ...records.map(item => [item.employeeId, workforce.employees.find(e => e.id === item.employeeId)?.name ?? "", item.date, item.status])];
+            rows = [["Employee ID", "Employee", "Date (IST)", "Status", "Check-in (UTC)", "Check-out (UTC)", "Elapsed minutes"], ...records.map(item => [item.employeeId, workforce.employees.find(e => e.id === item.employeeId)?.name ?? "", item.date, item.status, item.checkInAt ?? "", item.checkOutAt ?? "", workedMinutes(item) ?? ""])];
         } else {
             rows = [["Employee ID", "Employee", "Type", "Start date", "End date", "Status"], ...leaves.map(item => [item.employeeId, workforce.employees.find(e => e.id === item.employeeId)?.name ?? "", leaveTypeLabels[item.type], item.startDate, item.endDate, item.status])];
         }

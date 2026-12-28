@@ -1,19 +1,16 @@
 import type { Employee, EmployeeDraft } from "../employees/employee.types";
 import type { AttendanceStatus, LeaveDraft, WorkforceData } from "./workforce.types";
 
+import { validAttendanceTimes, validInstant } from "../attendance/attendance.model.ts";
+import { localDate } from "./workspace-time.ts";
+export { localDate } from "./workspace-time.ts";
+
 export const STORAGE_KEY = "vorn:demo-workspace:v1";
 
-export function localDate(date = new Date()): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-}
-
 export function offsetDate(days: number): string {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return localDate(date);
+    const date = new Date(localDate() + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
 }
 
 export function isDate(value: string): boolean {
@@ -93,6 +90,7 @@ export function demoData(): WorkforceData {
             { employeeId: 6, date: localDate(), status: "present" },
             { employeeId: 7, date: localDate(), status: "present" },
         ],
+        attendanceCorrections: [],
         leave: [
             { id: 1, employeeId: 2, type: "annual", startDate: localDate(), endDate: offsetDate(1), reason: "Planned leave", status: "approved" },
             { id: 2, employeeId: 6, type: "personal", startDate: offsetDate(3), endDate: offsetDate(3), reason: "Personal appointment", status: "pending" },
@@ -109,14 +107,23 @@ export function restoreData(serialized: string): WorkforceData {
         || typeof data.settings.name !== "string" || ![5, 10, 20].includes(data.settings.pageSize)) {
         throw new Error("Invalid workspace data.");
     }
+    // Older SQLite workspaces have no correction queue or punch timestamps.
+    if (data.attendanceCorrections === undefined) data.attendanceCorrections = [];
+    if (!Array.isArray(data.attendanceCorrections)) throw new Error("Invalid attendance corrections.");
     const uniqueIds = (items: { id: number }[]) => items.every(item => Number.isSafeInteger(item.id) && item.id > 0)
         && new Set(items.map(item => item.id)).size === items.length;
-    if (!uniqueIds(data.employees) || !uniqueIds(data.departments) || !uniqueIds(data.leave)
+    if (!uniqueIds(data.employees) || !uniqueIds(data.departments) || !uniqueIds(data.leave) || !uniqueIds(data.attendanceCorrections)
         || data.departments.some(d => typeof d.name !== "string" || !d.name.trim() || typeof d.description !== "string")
         || new Set(data.departments.map(d => d.name.toLowerCase())).size !== data.departments.length
         || data.employees.some(e => typeof e.name !== "string" || typeof e.role !== "string" || validateEmployee(e, data))
         || data.attendance.some(a => !data.employees.some(e => e.id === a.employeeId) || !isDate(a.date)
-            || !["present", "remote", "absent", "on-leave"].includes(a.status))
+            || !["present", "remote", "absent", "on-leave"].includes(a.status) || !validAttendanceTimes(a))
+        || new Set(data.attendance.filter(a => a.checkInAt && !a.checkOutAt).map(a => a.employeeId)).size !== data.attendance.filter(a => a.checkInAt && !a.checkOutAt).length
+        || data.attendanceCorrections.some(c => !data.employees.some(e => e.id === c.employeeId) || !isDate(c.date)
+            || typeof c.reason !== "string" || !c.reason.trim() || c.reason.length > 250 || !validInstant(c.requestedAt)
+            || !["pending", "resolved", "dismissed"].includes(c.status)
+            || (c.status === "pending" ? c.resolvedAt !== undefined : !validInstant(c.resolvedAt) || c.resolvedAt < c.requestedAt))
+        || new Set(data.attendanceCorrections.filter(c => c.status === "pending").map(c => `${c.employeeId}:${c.date}`)).size !== data.attendanceCorrections.filter(c => c.status === "pending").length
         || new Set(data.attendance.map(a => `${a.employeeId}:${a.date}`)).size !== data.attendance.length
         || data.leave.some(l => !data.employees.some(e => e.id === l.employeeId) || !daysBetween(l.startDate, l.endDate)
             || typeof l.reason !== "string" || !["annual", "sick", "personal"].includes(l.type)

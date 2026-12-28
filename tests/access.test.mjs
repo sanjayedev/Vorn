@@ -72,11 +72,17 @@ test("file-backed workspace survives restart and revoked accounts lose every ses
         db.createEmployeeAccount(a.actor,"rahul@vorn.test","DemoPassword123!",3);
         const b=db.login("rahul@vorn.test","DemoPassword123!","127.0.0.1");
         db.mutate(a.actor,{kind:"saveSettings",settings:{name:"Persisted workspace",pageSize:5}});
+        db.mutate(b.actor,{kind:"checkIn"});
+        db.mutate(b.actor,{kind:"checkOut"});
+        const recorded = db.view(b.actor).attendance.find(r=>r.checkInAt);
+        db.mutate(b.actor,{kind:"requestAttendanceCorrection",date:recorded.date,reason:"Persistence test"});
         db.close();
         db=new Database(file,true);
         try {
             assert.equal(db.read().settings.name,"Persisted workspace");
             assert.equal(db.session(b.token).employeeId,3);
+            assert.ok(db.view(b.actor).attendance.find(r=>r.checkInAt && r.checkOutAt));
+            assert.equal(db.view(b.actor).attendanceCorrections[0].reason,"Persistence test");
             db.revokeEmployee(db.session(a.token),b.actor.id);
             assert.equal(db.session(b.token),null);
             assert.equal(db.login("rahul@vorn.test","DemoPassword123!","127.0.0.1"),null);
